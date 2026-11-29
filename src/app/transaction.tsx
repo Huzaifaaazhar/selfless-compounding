@@ -1,0 +1,224 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { confirm } from '@/ui/confirm';
+import { today } from '@/lib/dates';
+import { UNITS, unitLabel } from '@/lib/defaults';
+import { convert, formatMoney, parseAmount } from '@/lib/money';
+import type { Frequency, Transaction, TransactionKind, Unit } from '@/lib/types';
+import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
+import { newId, useStore } from '@/state/store';
+import { Button, Chip, Field, IconButton, Input, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
+import { space, useTheme } from '@/ui/theme';
+
+export default function TransactionScreen() {
+  const { c } = useTheme();
+  const params = useLocalSearchParams<{ id?: string; kind?: TransactionKind; categoryId?: string }>();
+  const data = useData();
+  const rates = useRates();
+  const upsert = useStore((s) => s.upsert);
+  const remove = useStore((s) => s.remove);
+  const { map: catMap } = useCategories();
+  const { active, map: accountMap } = useAccounts();
+  const existing = params.id ? data.transactions.find((t) => t.id === params.id) : undefined;
+  const lastAccount = useMemo(() => [...data.transactions].filter((t) => !t.deleted && t.accountId).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.accountId, [data.transactions]);
+
+  const [kind, setKind] = useState<TransactionKind>(existing?.kind ?? params.kind ?? 'expense');
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
+  const initialAccount = existing?.accountId ?? lastAccount ?? active[0]?.id;
+  const [currency, setCurrency] = useState(existing?.currency ?? (initialAccount ? accountMap.get(initialAccount)?.currency : undefined) ?? data.settings.baseCurrency);
+  const [categoryId, setCategoryId] = useState<string | undefined>(existing?.categoryId ?? params.categoryId);
+  const [accountId, setAccountId] = useState<string | undefined>(initialAccount);
+  const [toAccountId, setToAccountId] = useState<string | undefined>(existing?.toAccountId);
+  const [toAmount, setToAmount] = useState(existing?.toAmount != null ? String(existing.toAmount) : '');
+  const [date, setDate] = useState(existing?.date ?? today());
+  const [note, setNote] = useState(existing?.note ?? '');
+  const [showQty, setShowQty] = useState(existing?.quantity != null);
+  const [quantity, setQuantity] = useState(existing?.quantity != null ? String(existing.quantity) : '');
+  const [unit, setUnit] = useState<Unit | undefined>(existing?.unit);
+  const [repeat, setRepeat] = useState(false);
+  const [frequency, setFrequency] = useState<Frequency>('monthly');
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Picking a sub-category suggests its unit (e.g. kg for Chicken) and shows the quantity field.
+  const changeCategory = (id: string | undefined) => {
+    setCategoryId(id);
+    const cat = id ? catMap.get(id) : undefined;
+    if (cat?.defaultUnit && !existing) {
+      setUnit(cat.defaultUnit);
+      setShowQty(true);
+    }
+  };
+
+  // New entries default to the chosen account's currency.
+  const changeAccount = (id: string | undefined) => {
+    setAccountId(id);
+    const a = id ? accountMap.get(id) : undefined;
+    if (a && !existing) setCurrency(a.currency);
+  };
+
+  const parsedAmount = parseAmount(amount);
+  const parsedQty = parseAmount(quantity);
+  const toAccount = toAccountId ? accountMap.get(toAccountId) : undefined;
+  const crossCurrency = kind === 'transfer' && toAccount && toAccount.currency !== currency;
+  const suggestedTo = crossCurrency && parsedAmount ? convert(parsedAmount, currency, toAccount!.currency, rates) : null;
+  const baseValue = parsedAmount && currency !== data.settings.baseCurrency ? convert(parsedAmount, currency, data.settings.baseCurrency, rates) : null;
+
+  const save = () => {
+    if (!parsedAmount || parsedAmount <= 0) return setError('Enter an amount.');
+    if (kind === 'transfer' && (!accountId || !toAccountId)) return setError('Choose both accounts.');
+    if (kind === 'transfer' && accountId === toAccountId) return setError('Choose two different accounts.');
+    const qty = showQty && parsedQty && parsedQty > 0 ? parsedQty : undefined;
+    const base: Omit<Transaction, 'createdAt' | 'updatedAt'> = {
+      id: existing?.id ?? newId(),
+      kind,
+      amount: parsedAmount,
+      currency,
+      date,
+      accountId,
+      toAccountId: kind === 'transfer' ? toAccountId : undefined,
+      toAmount: crossCurrency ? (parseAmount(toAmount) ?? suggestedTo ?? undefined) : undefined,
+      categoryId: kind === 'transfer' ? undefined : categoryId,
+      note: note.trim() || undefined,
+      quantity: kind === 'expense' ? qty : undefined,
+      unit: kind === 'expense' && qty ? unit : undefined,
+      recurringId: existing?.recurringId,
+    };
+    if (repeat && !existing && kind !== 'transfer') {
+      upsert('recurring', {
+        id: newId(),
+        kind,
+        name: note.trim() || (categoryId ? catMap.get(categoryId)?.name ?? 'Recurring' : 'Recurring'),
+        amount: parsedAmount,
+        currency,
+        accountId,
+        categoryId,
+        frequency,
+        startDate: date,
+        nextDate: date,
+      });
+      // The recurring rule creates the first entry itself (if the date is today or earlier).
+      if (date > today()) upsert('transactions', base);
+    } else {
+      upsert('transactions', base);
+    }
+    router.back();
+  };
+
+  return (
+    <Screen footer={<Button title={existing ? 'Save changes' : 'Save'} onPress={save} />}>
+      <Stack.Screen
+        options={{
+          title: existing ? 'Edit entry' : 'New entry',
+          headerRight: existing
+            ? () => (
+                <IconButton
+                  icon="trash-can-outline"
+                  color={c.danger}
+                  label="Delete"
+                  onPress={() =>
+                    confirm('Delete entry?', 'This cannot be undone.', () => {
+                      remove('transactions', existing.id);
+                      router.back();
+                    })
+                  }
+                />
+              )
+            : undefined,
+        }}
+      />
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'expense', label: 'Expense', color: c.expense },
+          { value: 'income', label: 'Income', color: c.income },
+          { value: 'transfer', label: 'Transfer', color: c.info },
+        ]}
+      />
+      <AmountField
+        big
+        label="Amount"
+        value={amount}
+        onChange={(t) => {
+          setAmount(t);
+          setError(null);
+        }}
+        currency={currency}
+        onCurrencyPress={() => setCurrencyOpen(true)}
+        error={error}
+        hint={baseValue != null ? `≈ ${formatMoney(baseValue, data.settings.baseCurrency)}` : 'Tip: you can type sums like 120+80'}
+      />
+      <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} value={currency} onSelect={setCurrency} />
+
+      {kind !== 'transfer' ? <CategoryField kind={kind} value={categoryId} onChange={changeCategory} /> : null}
+
+      {kind === 'expense' ? (
+        showQty ? (
+          <Field label="Quantity (optional)">
+            <Row>
+              <View style={{ flex: 1 }}>
+                <Input value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholder="e.g. 2" />
+              </View>
+              <IconButton icon="close" onPress={() => { setShowQty(false); setQuantity(''); }} label="Remove quantity" />
+            </Row>
+            <Row wrap>
+              {UNITS.map((u) => (
+                <Chip key={u.value} label={u.label} active={unit === u.value} onPress={() => setUnit(u.value)} />
+              ))}
+            </Row>
+            {parsedAmount && parsedQty && unit ? (
+              <T v="small" faint>
+                {formatMoney(parsedAmount / parsedQty, currency)} per {unitLabel(unit)}
+              </T>
+            ) : null}
+          </Field>
+        ) : (
+          <Button title="Add quantity (g, kg, L, dozen…)" kind="ghost" icon="scale" small onPress={() => setShowQty(true)} style={{ alignSelf: 'flex-start' }} />
+        )
+      ) : null}
+
+      <AccountField label={kind === 'transfer' ? 'From account' : kind === 'income' ? 'Into account' : 'Paid from'} value={accountId} onChange={changeAccount} allowNone={kind !== 'transfer'} />
+      {kind === 'transfer' ? <AccountField label="To account" value={toAccountId} onChange={setToAccountId} exclude={accountId} /> : null}
+      {crossCurrency ? (
+        <AmountField
+          label={`Amount received in ${toAccount!.currency}`}
+          value={toAmount}
+          onChange={setToAmount}
+          currency={toAccount!.currency}
+          placeholder={suggestedTo != null ? String(Number(suggestedTo.toFixed(2))) : '0'}
+          hint="Leave empty to use today's exchange rate."
+        />
+      ) : null}
+
+      <DateField value={date} onChange={setDate} />
+      <Field label="Note">
+        <Input value={note} onChangeText={setNote} placeholder="e.g. Imtiaz groceries, Bykea to office" />
+      </Field>
+
+      {!existing && kind !== 'transfer' ? (
+        <>
+          <Toggle value={repeat} onChange={setRepeat} label="Repeat automatically" hint="For salary, rent, internet, subscriptions…" />
+          {repeat ? (
+            <Segmented
+              value={frequency}
+              onChange={setFrequency}
+              options={[
+                { value: 'weekly', label: 'Weekly' },
+                { value: 'monthly', label: 'Monthly' },
+                { value: 'yearly', label: 'Yearly' },
+              ]}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {existing?.recurringId ? (
+        <T v="small" faint style={{ marginTop: space.sm }}>
+          Created by a recurring rule. Edit the rule under More › Recurring.
+        </T>
+      ) : null}
+    </Screen>
+  );
+}

@@ -1,0 +1,107 @@
+# Compounding — private money manager
+
+A mobile app (Android + iOS, built with Expo / React Native) to record every
+expense and income, see where your money goes, get personalised tips, and split
+bills with friends — with **no server and no access to anyone's data by the
+developer**. Optional sync goes to a hidden folder in the user's own Google
+Drive, optionally end-to-end encrypted.
+
+## Features
+
+**Record everything**
+- Expenses, income and transfers between accounts (cash, bank, card, mobile wallet such as JazzCash/Easypaisa, savings).
+- **All currencies** — every ISO 4217 currency plus BTC/ETH/USDT etc. Each entry keeps its own currency; dashboards convert to your main currency using daily rates.
+- Categories **and sub-categories**, fully editable. Defaults include:
+  - **Food** — Bananas, Milk, Milk shake, Protein shake, Dates, Peanut butter, Chicken, Beef, Mutton, Fish, Eggs, Oats, Roti, Chapati, Paratha, Naan, Rice, Atta, Daal, Vegetables, Fruits, Yogurt, Tea, Coffee, Lunch, Dinner, Restaurant, Food delivery…
+  - **Travel** — Bykea, inDrive, Uber, Careem, Yango, Rickshaw, Bus, Metro, Train, Car, Airplane, Fuel, Parking, Tolls, Hotel
+  - **Fitness** — Gym fees, Gym accessories, Supplements, Sports gear…
+  - **Internet** — Internet fees, Mobile data, Mobile balance
+  - **Apps** — Netflix, Amazon Prime, Spotify, F1 TV, YouTube Premium, Disney+, iCloud, Google One, ChatGPT, Claude…
+  - plus Bills & Utilities, Home, Vehicle, Health, Shopping, Personal Care, Education, Entertainment, Family & Gifts, Charity (Zakat/Sadqah), Debt & Loans, Savings & Investing (incl. Committee/BC, Gold), Fees, and income categories.
+- **Optional quantity + unit** on any expense (g, kg, ml, L, pcs, dozen, pack) — sub-categories suggest a unit (Chicken → kg, Eggs → dozen, Milk → L) and the app shows price per unit.
+- Amount field doubles as a calculator (`350+150`, `3*450`).
+- Recurring entries (salary, rent, internet, subscriptions) created automatically.
+- Search + filters (type, category, account, month), CSV export, JSON backup/import.
+
+**Dashboard & visuals**
+- Total balance, income / spent / saved for the month, budget left, owed-to-you / you-owe.
+- Spending-by-category donut, daily spending pace vs budget, 6-month income vs spending bars, budget progress, recent entries. Light & dark mode.
+
+**Tips**
+- Personalised insights computed on-device: budget warnings at 80% / 100% and "on pace to overspend", savings rate vs target, 50/30/20 check, category jumps vs last month, biggest category, subscription total, eating-out share, unit prices, friends who owe you for 2+ weeks, goal monthly targets.
+- A library of general money habits (pay yourself first, emergency fund, 48-hour rule…).
+
+**Plan**
+- Budgeting styles: 50/30/20, zero-based, envelope, pay-yourself-first.
+- Monthly budgets per category (with a suggestion based on your last 3 months) and savings goals with deadlines.
+
+**Split bills**
+- Friends and groups (trips, flatmates, office lunch).
+- Split modes: **itemized** (each item shared by some people, equally or by custom %), equal, exact amounts, percentages, shares.
+- **Discount, tax, service charge, tip** (each % or fixed; service/tip before or after tax), delivery/other fees (equal or proportional), and "total on receipt" reconciliation. All shared proportionally to what each person ordered, rounded so it always adds up exactly.
+- One or multiple payers; your share counts as your spending, the rest becomes "owed to you".
+- Per-currency balances, **fewest-payments settle-up** per group, record settlements, share a breakdown or reminder via WhatsApp etc.
+
+## Privacy model
+
+| What | Where it goes |
+|---|---|
+| All your data | App-private storage on the phone |
+| Google Drive sync (optional) | One backup file, uploaded **directly from the phone** to the app's hidden `appDataFolder` in **the user's own Drive**. Scope: `drive.appdata` only — the app can't see any other Drive files. |
+| Encryption (optional) | Backup sealed on-device with AES-256-GCM, key from the user's passphrase via scrypt. Google stores only ciphertext. Passphrase kept in the OS keychain. |
+| Exchange rates | Public USD rates downloaded from the free [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) (jsDelivr, Cloudflare fallback). No user data is sent. |
+| Analytics / ads / app server | None |
+
+Two phones on the same Google account are merged record-by-record (newest edit wins, deletions are tombstones), so nothing is overwritten wholesale.
+
+## Run it
+
+```bash
+npm install
+npm test          # unit tests for split maths, balances, merge, encryption, recurring, insights
+npm run typecheck
+npm run lint
+npx expo start --web   # quick UI preview in a browser (Drive sync is mobile-only)
+```
+
+Google Sign-In uses native code, so the phone app needs a **development build** (not Expo Go):
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --profile development --platform android   # installable APK
+npx expo start --dev-client
+```
+
+Use `--profile preview` for a standalone test APK, `--profile production` for the Play Store / App Store.
+
+## Set up Google Drive sync
+
+You only do this once, as the developer. Users never need any setup — they just tap **Connect Google Drive**.
+
+1. **Google Cloud project** — at <https://console.cloud.google.com> create a project and enable the **Google Drive API**.
+2. **OAuth consent screen** (Google Auth Platform) — type *External*, add the scope `https://www.googleapis.com/auth/drive.appdata`. This is a **non-sensitive** scope, so the app does not need Google's sensitive/restricted-scope security review. While in *Testing*, add your Google account as a test user; publish to production when ready.
+3. **OAuth client IDs**
+   - **Android**: package `com.selflesscompounding.app` + the SHA-1 of your signing key (`npx eas-cli@latest credentials`, or Play Console → App integrity once on Play).
+   - **iOS**: bundle ID `com.selflesscompounding.app`. Copy its *iOS URL scheme* (`com.googleusercontent.apps.…`) into `app.json` → the `@react-native-google-signin/google-signin` plugin's `iosUrlScheme`.
+   - **Web application**: needed by Google Sign-In on Android.
+4. `cp .env.example .env` and paste the Web and iOS client IDs. (If you change the package / bundle ID in `app.json`, use the new one in step 3.)
+5. Rebuild the development build.
+
+## Project layout
+
+```
+src/
+  app/            screens (Expo Router): (tabs)/index, activity, split, plan, more + modals
+  lib/            pure logic, fully unit-tested
+    split.ts        itemized / equal / exact / % / shares + tax, service, tip, discount, fees
+    balances.ts     who-owes-whom per currency + fewest-payments settle-up
+    ledger.ts       account balances, monthly summaries, recurring entries
+    insights.ts     personalised tips + tips library
+    merge.ts        record-level merge for multi-device sync
+    backup.ts       backup format + AES-256-GCM / scrypt encryption
+    currencies.ts   ISO 4217 list with correct decimals
+    defaults.ts     default categories / sub-categories / units
+  services/       device + network: storage, Google Drive, exchange rates, sync, keychain
+  state/          zustand store + derived hooks
+  ui/             theme, components, SVG charts, pickers
+```
