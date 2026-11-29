@@ -23,6 +23,14 @@ Drive, optionally end-to-end encrypted.
 - Recurring entries (salary, rent, internet, subscriptions) created automatically.
 - Search + filters (type, category, account, month), CSV export, JSON backup/import.
 
+**Receipt scanning (on-device)**
+- Take a photo or pick one from the gallery (or paste e-receipt text). Text is recognised **on the phone** — Apple Vision on iOS, Google ML Kit (via Play Services) on Android — and the photo is deleted straight after.
+- A local Expo module (`modules/receipt-ocr`) returns every text line *with its position*, so prices in the right-hand column are matched back to their item names even when the photo is a bit tilted.
+- The parser (`src/lib/receipt.ts`) finds the place, date, items (with qty × unit price), subtotal, discount, tax %, service charge, tip, delivery fees and total; ignores cash/change/card/NTN/invoice lines; handles `1,800.00`, `1.800,00`, `Rs.450`, and common OCR misreads; and flags when items don't add up to the subtotal.
+- In **Split a bill**: scanned items are added for everyone — tap names under each item to assign it — and the printed tax/service/tip/total are used exactly.
+- In **New entry**: fills amount, place, date, and suggests a category from the shop name (e.g. Imtiaz → Groceries, PSO → Fuel, KFC → Fast food).
+- You review and edit everything before it's used.
+
 **Dashboard & visuals**
 - Total balance, income / spent / saved for the month, budget left, owed-to-you / you-owe.
 - Spending-by-category donut, daily spending pace vs budget, 6-month income vs spending bars, budget progress, recent entries. Light & dark mode.
@@ -49,6 +57,7 @@ Drive, optionally end-to-end encrypted.
 | All your data | App-private storage on the phone |
 | Google Drive sync (optional) | One backup file, uploaded **directly from the phone** to the app's hidden `appDataFolder` in **the user's own Drive**. Scope: `drive.appdata` only — the app can't see any other Drive files. |
 | Encryption (optional) | Backup sealed on-device with AES-256-GCM, key from the user's passphrase via scrypt. Google stores only ciphertext. Passphrase kept in the OS keychain. |
+| Receipt photos | Read on-device (Apple Vision / ML Kit), deleted after reading, never uploaded |
 | Exchange rates | Public USD rates downloaded from the free [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) (jsDelivr, Cloudflare fallback). No user data is sent. |
 | Analytics / ads / app server | None |
 
@@ -101,7 +110,10 @@ src/
     backup.ts       backup format + AES-256-GCM / scrypt encryption
     currencies.ts   ISO 4217 list with correct decimals
     defaults.ts     default categories / sub-categories / units
-  services/       device + network: storage, Google Drive, exchange rates, sync, keychain
+    receipt.ts      receipt OCR → items, tax, service, tip, total
+  services/       device + network: storage, Google Drive, exchange rates, sync, keychain, receipt scan
+modules/
+  receipt-ocr/    local Expo native module: on-device OCR with line positions (Kotlin + Swift)
   state/          zustand store + derived hooks
   ui/             theme, components, SVG charts, pickers
 ```

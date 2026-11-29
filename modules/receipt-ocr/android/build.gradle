@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.receiptocr'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.receiptocr"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // Latin-script text recognition served by Google Play Services: the model is
+  // downloaded once to the device (see AndroidManifest meta-data) and all
+  // recognition runs on-device. Nothing is uploaded.
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+}

@@ -5,11 +5,13 @@ import { confirm } from '@/ui/confirm';
 import { today } from '@/lib/dates';
 import { UNITS, unitLabel } from '@/lib/defaults';
 import { convert, formatMoney, parseAmount } from '@/lib/money';
+import { suggestCategory } from '@/lib/receipt';
 import type { Frequency, Transaction, TransactionKind, Unit } from '@/lib/types';
 import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
+import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { space, useTheme } from '@/ui/theme';
 
 export default function TransactionScreen() {
@@ -57,6 +59,17 @@ export default function TransactionScreen() {
     setAccountId(id);
     const a = id ? accountMap.get(id) : undefined;
     if (a && !existing) setCurrency(a.currency);
+  };
+
+  const applyReceipt = (r: ReviewedReceipt) => {
+    const computed = r.items.reduce((a, i) => a + i.total, 0) - (r.discount ?? 0) + (r.tax ?? 0) + (r.service ?? 0) + (r.tip ?? 0) + (r.fees ?? 0);
+    const value = r.total ?? computed;
+    if (value > 0) setAmount(String(Math.round(value * 100) / 100));
+    if (r.merchant && !note.trim()) setNote(r.merchant);
+    if (r.date) setDate(r.date);
+    const cat = suggestCategory(r.merchant);
+    if (cat && !categoryId && catMap.has(cat)) changeCategory(cat);
+    setError(null);
   };
 
   const parsedAmount = parseAmount(amount);
@@ -138,6 +151,7 @@ export default function TransactionScreen() {
           { value: 'transfer', label: 'Transfer', color: c.info },
         ]}
       />
+      {!existing && kind === 'expense' ? <ScanReceiptButton small currency={currency} purpose="entry" onApply={applyReceipt} /> : null}
       <AmountField
         big
         label="Amount"

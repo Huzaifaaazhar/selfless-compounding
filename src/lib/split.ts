@@ -64,16 +64,23 @@ function subtotalsMinor(input: SplitInput, errors: string[]): Map<ID, number> {
   }
 
   if (mode === 'itemized') {
+    // Accumulate each person's *exact* (fractional) share across all items and
+    // round once at the end, so leftover cents don't pile up on one person.
+    const exact = new Map<ID, number>(participantIds.map((id) => [id, 0]));
+    let totalCost = 0;
     for (const item of input.items ?? []) {
       const cost = toMinor(item.price * (item.quantity || 1), currency);
-      const sharers = item.sharedBy.filter((s) => s.weight > 0 && result.has(s.personId));
+      const sharers = item.sharedBy.filter((s) => s.weight > 0 && exact.has(s.personId));
       if (sharers.length === 0) {
         if (cost !== 0) errors.push(`"${item.name || 'Item'}" isn't assigned to anyone.`);
         continue;
       }
-      const parts = allocate(cost, sharers.map((s) => s.weight));
-      sharers.forEach((s, i) => result.set(s.personId, (result.get(s.personId) ?? 0) + parts[i]));
+      const sumW = sharers.reduce((a, s) => a + s.weight, 0);
+      for (const s of sharers) exact.set(s.personId, (exact.get(s.personId) ?? 0) + (cost * s.weight) / sumW);
+      totalCost += cost;
     }
+    const parts = allocate(totalCost, participantIds.map((id) => exact.get(id) ?? 0));
+    participantIds.forEach((id, i) => result.set(id, parts[i]));
     return result;
   }
 

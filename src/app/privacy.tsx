@@ -7,6 +7,7 @@ const POINTS: [string, string, string][] = [
   ['server-off', 'No servers, no accounts', 'There is no Compounding server and no sign-up. The developer never receives, stores or sees your data.'],
   ['google-drive', 'Optional Google Drive backup', "If you turn on sync, the app uploads one backup file straight from your phone to a hidden, app-only folder in your own Google Drive (the drive.appdata permission). It can't see your other Drive files."],
   ['lock', 'Optional end-to-end encryption', 'With a backup passphrase, the file is encrypted with AES-256-GCM on your phone before upload. Google only ever stores unreadable ciphertext.'],
+  ['receipt-text-check', 'Receipt scanning on your phone', 'Receipt photos are read by the phone itself (Apple Vision on iPhone, Google ML Kit via Play Services on Android). The photo is deleted right after reading and never uploaded.'],
   ['currency-usd', 'Exchange rates', 'Once or twice a day the app downloads public USD exchange rates from a free rates feed (jsDelivr / Cloudflare). The request contains no personal data.'],
   ['chart-bar', 'No analytics or ads', 'No tracking SDKs, no ads, no crash reporting that sends data anywhere.'],
   ['delete', 'You are in control', 'Export to CSV/JSON any time. Uninstalling removes local data; you can remove the Drive backup from Google Drive › Settings › Manage apps.'],

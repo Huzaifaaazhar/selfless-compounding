@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { today } from '@/lib/dates';
 import { formatMoney, parseAmount, toMinor } from '@/lib/money';
+import { suggestCategory } from '@/lib/receipt';
 import { computeSplit, payerError } from '@/lib/split';
 import { ME, type ChargeType, type ID, type SplitCharges, type SplitItem, type SplitMode } from '@/lib/types';
 import { useData, usePeople } from '@/state/derived';
@@ -10,6 +11,7 @@ import { newId, useStore } from '@/state/store';
 import { Button, Card, Chip, Divider, Field, Icon, IconButton, Input, Row, Screen, SectionHeader, Segmented, SelectSheet, T, Toggle } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
+import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { radius, space, useTheme } from '@/ui/theme';
 
 interface DraftItem {
@@ -130,6 +132,44 @@ export default function SplitBillScreen() {
   const addItem = () => setItems((xs) => [...xs, { id: newId(), name: '', price: '', quantity: '1', sharedBy: [...participants], custom: false, weights: {} }]);
   const patchItem = (id: string, patch: Partial<DraftItem>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
+  const addPerson = () => {
+    const n = newPerson.trim();
+    if (!n) return;
+    const id = newId();
+    upsert('people', { id, name: n });
+    setParticipants((ps) => [...ps, id]);
+    setItems((xs) => xs.map((x) => ({ ...x, sharedBy: x.custom ? x.sharedBy : [...x.sharedBy, id] })));
+    setNewPerson('');
+  };
+
+  const applyReceipt = (r: ReviewedReceipt) => {
+    if (!title.trim() && r.merchant) setTitle(r.merchant);
+    if (r.date) setDate(r.date);
+    const fixed = (v?: number): DraftCharge => ({ type: 'fixed', value: v ? String(v) : '' });
+    if (r.items.length) {
+      setMode('itemized');
+      setItems((xs) => [
+        ...xs.filter((x) => x.name.trim() || num(x.price)),
+        ...r.items.map((i) => ({ id: newId(), name: i.name, price: String(i.price), quantity: String(i.quantity), sharedBy: [...participants], custom: false, weights: {} })),
+      ]);
+      // Amounts printed on the receipt are exact, so use them as fixed charges.
+      setDiscount(fixed(r.discount));
+      setTax(fixed(r.tax));
+      setService(fixed(r.service));
+      setTip(fixed(r.tip));
+      setFee(r.fees ? String(r.fees) : '');
+      setBillTotal(r.total ? String(r.total) : '');
+      setShowCharges(true);
+    } else if (r.total) {
+      // Only a total was readable: split it, charges are already included.
+      setMode('equal');
+      setBaseAmount(String(r.total));
+      setShowCharges(false);
+    }
+    const cat = suggestCategory(r.merchant);
+    if (cat && data.categories.some((x) => x.id === cat && !x.deleted)) setCategoryId(cat);
+  };
+
   const save = () => {
     setSubmitted(true);
     if (errors.length) return;
@@ -238,21 +278,12 @@ export default function SplitBillScreen() {
       </Row>
       <Row>
         <View style={{ flex: 1 }}>
-          <Input placeholder="Add someone new" value={newPerson} onChangeText={setNewPerson} />
+          <Input placeholder="Add someone new" value={newPerson} onChangeText={setNewPerson} onSubmitEditing={addPerson} returnKeyType="done" />
         </View>
-        <Button
-          title="Add"
-          small
-          disabled={!newPerson.trim()}
-          onPress={() => {
-            const id = newId();
-            upsert('people', { id, name: newPerson.trim() });
-            setParticipants((ps) => [...ps, id]);
-            setItems((xs) => xs.map((x) => ({ ...x, sharedBy: x.custom ? x.sharedBy : [...x.sharedBy, id] })));
-            setNewPerson('');
-          }}
-        />
+        <Button title="Add" small disabled={!newPerson.trim()} onPress={addPerson} />
       </Row>
+
+      <ScanReceiptButton currency={currency} purpose="split" onApply={applyReceipt} hint="Pick who's splitting first, then scan — tap names under each item to say who had it." />
 
       <SectionHeader title="How to split" />
       <Segmented

@@ -123,6 +123,24 @@ describe('computeSplit — itemized restaurant bill', () => {
     expect(r.errors[0]).toMatch(/Drink/);
   });
 
+  it('rounds once per bill so leftover cents do not pile up on one person', () => {
+    const all = [{ personId: 'a', weight: 1 }, { personId: 'b', weight: 1 }, { personId: 'c', weight: 1 }];
+    const r = computeSplit({
+      currency: 'PKR',
+      mode: 'itemized',
+      participantIds: ['a', 'b', 'c'],
+      items: [
+        { id: '1', name: 'Mutton Karahi', price: 2650, quantity: 1, sharedBy: all },
+        { id: '2', name: 'Roti', price: 60, quantity: 6, sharedBy: all },
+        { id: '3', name: 'Margarita', price: 450, quantity: 2, sharedBy: all },
+        { id: '4', name: 'Fish Tikka', price: 1850, quantity: 1, sharedBy: all },
+      ],
+      charges: { tax: { type: 'fixed', value: 921.6 }, service: { type: 'fixed', value: 288 }, billTotal: 6969.6 },
+    });
+    expect(r.people.map((p) => p.total)).toEqual([2323.2, 2323.2, 2323.2]);
+    expect(r.total).toBe(6969.6);
+  });
+
   it('respects zero-decimal currencies', () => {
     const r = computeSplit({ currency: 'JPY', mode: 'equal', participantIds: ['a', 'b', 'c'], baseAmount: 1000 });
     expect(r.people.map((p) => p.total)).toEqual([334, 333, 333]);

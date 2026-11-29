@@ -41,7 +41,15 @@
           "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_YOUR_IOS_CLIENT_ID"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use the camera to scan receipts. Photos are read on your phone and never uploaded.",
+          "photosPermission": "Allow $(PRODUCT_NAME) to open receipt photos you choose. Photos are read on your phone and never uploaded.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
