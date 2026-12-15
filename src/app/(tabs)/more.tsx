@@ -80,6 +80,7 @@ export default function More() {
         <ListRow icon="table-edit" title="Year budget grid" subtitle="Plan every expense for all 12 months" chevron onPress={() => router.push('/year-budget')} />
         <ListRow icon="wallet" title="Accounts" subtitle="Cash, bank, cards, wallets" chevron onPress={() => router.push('/accounts')} />
         <ListRow icon="shape" title="Categories" subtitle="Add or edit categories & sub-categories" chevron onPress={() => router.push('/categories')} />
+        <ListRow icon="credit-card-clock" title="Subscriptions" subtitle="Netflix, Spotify, gym… what, when and which card" chevron onPress={() => router.push('/subscriptions')} />
         <ListRow icon="repeat" title="Recurring" subtitle="Salary, rent, internet, subscriptions" chevron onPress={() => router.push('/recurring')} />
         <ListRow icon="lightbulb-on" title="Money tips" chevron onPress={() => router.push('/tips')} />
       </Card>

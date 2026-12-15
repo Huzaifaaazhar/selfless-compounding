@@ -47,16 +47,29 @@ export function bucketAmounts(income: number, percents: number[], opts: { roundi
   return rounded;
 }
 
-/** Monthly amount of every bucket for `month`, whatever its source. */
-export function plannedAmounts(
+/**
+ * Monthly amount of every bucket for `month`, whatever its source, plus the
+ * currencies that could not be converted because no exchange rate is known yet
+ * (those buckets count as 0 rather than a wrong number).
+ */
+export function plannedDetail(
   data: AppData,
   buckets: Bucket[],
   income: number,
   month: string,
   rates: RatesSnapshot | null,
   opts: { rounding: number; absorb: boolean },
-): number[] {
+): { amounts: number[]; missing: CurrencyCode[] } {
   const base = data.settings.baseCurrency;
+  const missing = new Set<CurrencyCode>();
+  const toBase = (amount: number, currency: CurrencyCode): number => {
+    const v = convert(amount, currency, base, rates);
+    if (v == null) {
+      missing.add(currency);
+      return 0;
+    }
+    return fromMinor(toMinor(v, base), base);
+  };
   const percentIdx = buckets.map((b, i) => (sourceOf(b) === 'percent' ? i : -1)).filter((i) => i >= 0);
   const percentAmounts = bucketAmounts(
     income,
@@ -68,21 +81,33 @@ export function plannedAmounts(
   const monthIdx = Number(month.slice(5, 7)) - 1;
   const grid = monthTotals(planLinesFor(data, year), base)[monthIdx] ?? 0;
   const goals = new Map(live(data.goals).map((g) => [g.id, g]));
-  return buckets.map((b, i) => {
+  const amounts = buckets.map((b, i) => {
     switch (sourceOf(b)) {
       case 'amount':
-        return b.amount ?? 0;
+        return toBase(b.amount ?? 0, b.amountCurrency ?? base);
       case 'grid':
         return grid;
       case 'goal': {
         const g = b.goalId ? goals.get(b.goalId) : undefined;
-        if (!g?.monthly) return 0;
-        return convert(g.monthly, g.currency, base, rates) ?? g.monthly;
+        return g?.monthly ? toBase(g.monthly, g.currency) : 0;
       }
       default:
         return percentAmounts[percentIdx.indexOf(i)] ?? 0;
     }
   });
+  return { amounts, missing: [...missing] };
+}
+
+/** Just the amounts of {@link plannedDetail}. */
+export function plannedAmounts(
+  data: AppData,
+  buckets: Bucket[],
+  income: number,
+  month: string,
+  rates: RatesSnapshot | null,
+  opts: { rounding: number; absorb: boolean },
+): number[] {
+  return plannedDetail(data, buckets, income, month, rates, opts).amounts;
 }
 
 /** Which bucket does spending in this category count toward? The most specific match wins. */
@@ -122,6 +147,8 @@ export interface AllocationView {
   plannedTotal: number;
   /** income − allocated: salary not given a job yet (negative = over-allocated). */
   remaining: number;
+  /** Currencies with no exchange rate yet; buckets in them count as 0 until rates load. */
+  missingRates: CurrencyCode[];
 }
 
 export function allocationIncome(data: AppData, monthIncome: number): number {
@@ -135,7 +162,7 @@ export function allocationView(data: AppData, entries: LedgerEntry[], month: str
   if (!plan || !plan.buckets.length) return null;
   const base = data.settings.baseCurrency;
   const income = allocationIncome(data, monthIncome);
-  const planned = plannedAmounts(data, plan.buckets, income, month, rates, { rounding: plan.rounding, absorb: plan.absorb });
+  const { amounts: planned, missing: missingRates } = plannedDetail(data, plan.buckets, income, month, rates, { rounding: plan.rounding, absorb: plan.absorb });
   const cats = categoryMap(data);
   const actual = new Map<ID, number>();
   const add = (id: ID, v: number) => actual.set(id, (actual.get(id) ?? 0) + v);
@@ -172,5 +199,6 @@ export function allocationView(data: AppData, entries: LedgerEntry[], month: str
     allocated,
     plannedTotal: allocated,
     remaining: fromMinor(toMinor(income, base) - toMinor(allocated, base), base),
+    missingRates,
   };
 }

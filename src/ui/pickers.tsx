@@ -108,20 +108,21 @@ export function accountIcon(type: string): string {
 
 /* ---------------- Date ---------------- */
 
-export function DateField({ label = 'Date', value, onChange }: { label?: string; value: ISODate; onChange: (d: ISODate) => void }) {
+export function DateField({ label = 'Date', value, onChange, future }: { label?: string; value: ISODate; onChange: (d: ISODate) => void; future?: boolean }) {
   const [open, setOpen] = useState(false);
   const t = today();
+  const alt = addDays(t, future ? 1 : -1);
   return (
     <Field label={label}>
       <Row wrap>
         <Chip label="Today" active={value === t} onPress={() => onChange(t)} />
-        <Chip label="Yesterday" active={value === addDays(t, -1)} onPress={() => onChange(addDays(t, -1))} />
+        <Chip label={future ? 'Tomorrow' : 'Yesterday'} active={value === alt} onPress={() => onChange(alt)} />
         {Platform.OS === 'web' ? (
           <View style={{ minWidth: 150 }}>
             <Input value={value} onChangeText={(x) => /^\d{4}-\d{2}-\d{2}$/.test(x) && onChange(x)} placeholder="YYYY-MM-DD" />
           </View>
         ) : (
-          <Chip icon="calendar" label={value === t || value === addDays(t, -1) ? 'Pick date' : friendlyDate(value)} active={value !== t && value !== addDays(t, -1)} onPress={() => setOpen(true)} />
+          <Chip icon="calendar" label={value === t || value === alt ? 'Pick date' : friendlyDate(value)} active={value !== t && value !== alt} onPress={() => setOpen(true)} />
         )}
       </Row>
       {open && Platform.OS !== 'web' ? (

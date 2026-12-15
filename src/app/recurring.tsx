@@ -55,7 +55,7 @@ export default function RecurringScreen() {
                 title={r.name + (r.paused ? ' (paused)' : '')}
                 subtitle={`${r.frequency} · next ${friendlyDate(r.nextDate)}`}
                 right={<Money amount={r.amount} currency={r.currency} kind={r.kind} />}
-                onPress={() => router.push({ pathname: '/recurring-edit', params: { id: r.id } })}
+                onPress={() => router.push({ pathname: r.subscription ? '/subscription' : '/recurring-edit', params: { id: r.id } })}
               />
             );
           })}

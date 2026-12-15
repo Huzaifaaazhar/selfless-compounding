@@ -88,6 +88,9 @@ export interface Recurring extends Entity {
   nextDate: ISODate;
   endDate?: ISODate;
   paused?: boolean;
+  /** Shown in the Subscriptions section (a recurring expense charged to an account or card). */
+  subscription?: boolean;
+  note?: string;
 }
 
 export interface Budget extends Entity {
@@ -144,8 +147,9 @@ export interface Bucket {
   /** Share of income, 0–100. Used when `source` is 'percent' (the default). */
   percent: number;
   source?: BucketSource;
-  /** Fixed monthly amount, in the base currency (source 'amount'). */
+  /** Fixed monthly amount (source 'amount'), in `amountCurrency` — the base currency if that is not set. */
   amount?: number;
+  amountCurrency?: CurrencyCode;
   /** Goal whose monthly contribution this bucket follows (source 'goal'). */
   goalId?: ID;
   icon: string;

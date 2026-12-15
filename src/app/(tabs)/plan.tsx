@@ -178,6 +178,11 @@ export default function Plan() {
                   Your buckets add up to {view.totalPct}%, not 100%.
                 </T>
               ) : null}
+              {view.missingRates.length ? (
+                <T v="small" color={c.warn}>
+                  No exchange rate for {view.missingRates.join(', ')} yet, so those buckets count as 0 until rates load.
+                </T>
+              ) : null}
               {!view.allPercent && view.income > 0 && Math.abs(view.remaining) >= 0.5 ? (
                 <T v="small" color={view.remaining > 0 ? c.warn : c.danger}>
                   {view.remaining > 0 ? `${money(view.remaining)} of your salary has no job yet.` : `Planned ${money(-view.remaining)} more than you earn.`}

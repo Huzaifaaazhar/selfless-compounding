@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ROUNDING_STEPS, plannedAmounts, sourceOf, totalPercent } from '@/lib/allocation';
+import { ROUNDING_STEPS, plannedDetail, sourceOf, totalPercent } from '@/lib/allocation';
 import { currentMonth } from '@/lib/dates';
 import { summarizeMonth } from '@/lib/ledger';
 import { formatMoney, parseAmount } from '@/lib/money';
@@ -50,7 +50,8 @@ export default function AllocationScreen() {
   const incomeBase = plan?.base === 'actual' ? monthIncome : (data.settings.monthlyIncome ?? 0);
   const rounding = plan?.rounding ?? 1;
   const absorb = plan?.absorb ?? true;
-  const amounts = useMemo(() => plannedAmounts(data, buckets, incomeBase, currentMonth(), rates, { rounding, absorb }), [data, buckets, incomeBase, rates, rounding, absorb]);
+  const detail = useMemo(() => plannedDetail(data, buckets, incomeBase, currentMonth(), rates, { rounding, absorb }), [data, buckets, incomeBase, rates, rounding, absorb]);
+  const amounts = detail.amounts;
   const allPercent = buckets.every((b) => sourceOf(b) === 'percent');
   const allocated = amounts.reduce((a, v) => a + v, 0);
   const unassigned = Math.round((incomeBase - allocated) * 100) / 100;
@@ -86,7 +87,7 @@ export default function AllocationScreen() {
             updateSettings({ monthlyIncome: v && v > 0 ? v : undefined });
           }}
           currency={base}
-          hint="Each bucket below is a percentage of this."
+          hint="A bucket can be a percentage of this, or an amount in any currency."
         />
         {plan ? (
           <Segmented
@@ -119,7 +120,7 @@ export default function AllocationScreen() {
                       {b.name}
                     </T>
                     <T v="small" muted numberOfLines={1}>
-                      {incomeBase > 0 ? formatMoney(amounts[i], base) : b.kind === 'save' ? 'saves' : 'spends'}
+                      {(incomeBase > 0 ? formatMoney(amounts[i], base) : b.kind === 'save' ? 'saves' : 'spends') + (sourceOf(b) === 'amount' && b.amountCurrency && b.amountCurrency !== base ? ` (${formatMoney(b.amount ?? 0, b.amountCurrency)})` : '')}
                     </T>
                   </View>
                 </Pressable>
@@ -130,7 +131,7 @@ export default function AllocationScreen() {
                 ) : (
                   <Pressable onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })} style={{ width: 104, alignItems: 'flex-end' }}>
                     <T v="small" color={c.primary} bold>
-                      {sourceOf(b) === 'amount' ? 'Fixed' : sourceOf(b) === 'grid' ? 'Year grid' : 'Goal'}
+                      {sourceOf(b) === 'amount' ? 'Amount' : sourceOf(b) === 'grid' ? 'Year grid' : 'Goal'}
                     </T>
                     <T v="small" faint>
                       {incomeBase > 0 ? `${Math.round((amounts[i] / incomeBase) * 1000) / 10}%` : ''}
@@ -179,6 +180,11 @@ export default function AllocationScreen() {
                 </T>
               </>
             )}
+            {detail.missing.length ? (
+              <T v="small" color={c.warn}>
+                No exchange rate for {detail.missing.join(', ')} yet, so those buckets count as 0 until rates load (open the app online once).
+              </T>
+            ) : null}
             <Button title="Add your own bucket" kind="ghost" icon="plus" small onPress={() => router.push('/bucket')} />
           </Card>
         </>

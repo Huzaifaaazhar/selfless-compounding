@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMonths, currentMonth, friendlyDate, monthLabel } from '@/lib/dates';
 import { personalTips, tipOfTheDay, topCategories } from '@/lib/insights';
+import { dueText, presetIcon, upcomingCharges } from '@/lib/subscriptions';
 import { categoryMap, dailySpend, live, monthlyTrend, summarizeMonth, totalInBase } from '@/lib/ledger';
 import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useData, useFriendBalances, useLedger, useRates } from '@/state/derived';
@@ -53,6 +54,7 @@ export default function Home() {
 
   const catMap = useMemo(() => categoryMap(data), [data]);
   const recent = entries.slice(0, 6);
+  const upcoming = useMemo(() => upcomingCharges(data, 10), [data]);
   const daily = isCurrent ? view.daily.slice(0, new Date().getDate()) : view.daily;
   const general = tipOfTheDay();
   const empty = entries.length === 0;
@@ -151,6 +153,29 @@ export default function Home() {
           <Card>
             <Empty icon="notebook-edit" title="Record your first entry" body="Tap + to add an expense or income. Use the Split tab when you share a bill with friends." action="Add entry" onAction={() => router.push('/transaction')} />
           </Card>
+        ) : null}
+
+        {/* Coming up: subscriptions and bills charged in the next 10 days */}
+        {upcoming.length ? (
+          <>
+            <SectionHeader title="Coming up" action="Subscriptions" onAction={() => router.push('/subscriptions')} />
+            <Card style={{ paddingVertical: space.sm }}>
+              {upcoming.slice(0, 4).map((r) => {
+                const cat = catMap.get(r.categoryId ?? '');
+                return (
+                  <ListRow
+                    key={r.id}
+                    icon={presetIcon(r.categoryId) ?? cat?.icon ?? 'repeat'}
+                    iconColor={cat?.color ?? c.textMuted}
+                    title={r.name}
+                    subtitle={`${dueText(r.nextDate)} · ${friendlyDate(r.nextDate)}`}
+                    right={<Money amount={r.amount} currency={r.currency} kind="expense" />}
+                    onPress={() => router.push({ pathname: r.subscription ? '/subscription' : '/recurring-edit', params: { id: r.id } })}
+                  />
+                );
+              })}
+            </Card>
+          </>
         ) : null}
 
         {/* Tips */}

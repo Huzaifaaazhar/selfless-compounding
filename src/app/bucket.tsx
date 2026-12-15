@@ -2,14 +2,14 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { totalPercent } from '@/lib/allocation';
-import { parseAmount } from '@/lib/money';
+import { convert, formatMoney, parseAmount } from '@/lib/money';
 import { live } from '@/lib/ledger';
-import type { Bucket, BucketKind, BucketSource, BudgetGroup, ID } from '@/lib/types';
-import { useAccounts, useCategories, useData } from '@/state/derived';
+import type { Bucket, BucketKind, BucketSource, BudgetGroup, CurrencyCode, ID } from '@/lib/types';
+import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
-import { AmountField, CategoryMultiSheet } from '@/ui/pickers';
+import { AmountField, CategoryMultiSheet, CurrencySheet } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
 
 const ICONS = ['home', 'party-popper', 'shield-check', 'timer-sand', 'chart-line', 'piggy-bank', 'cart', 'shopping', 'hand-heart', 'school', 'credit-card-clock', 'airplane', 'glass-cocktail', 'gift', 'laptop', 'car', 'ring', 'mosque', 'camera', 'medical-bag', 'baby-carriage', 'dumbbell', 'palm-tree', 'cash-multiple', 'flag-checkered'];
@@ -38,6 +38,10 @@ export default function BucketScreen() {
   const [goalId, setGoalId] = useState<ID | undefined>(existing?.goalId);
   const goals = live(data.goals);
   const base = data.settings.baseCurrency;
+  const rates = useRates();
+  const income = data.settings.monthlyIncome ?? 0;
+  const [amountCurrency, setAmountCurrency] = useState<CurrencyCode>(existing?.amountCurrency ?? base);
+  const [curOpen, setCurOpen] = useState(false);
   const [kind, setKind] = useState<BucketKind>(existing?.kind ?? 'spend');
   const [icon, setIcon] = useState(existing?.icon ?? 'piggy-bank');
   // A new bucket gets a colour no other bucket is using, so the split bar stays readable.
@@ -50,6 +54,22 @@ export default function BucketScreen() {
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
+  const typedAmount = parseAmount(amount);
+  const amountInBase = typedAmount != null ? convert(typedAmount, amountCurrency, base, rates) : null;
+  const typedPercent = parseAmount(percent);
+
+  // Switching between a percentage and an amount keeps the same value, so nothing has to be retyped.
+  const switchSource = (next: BucketSource) => {
+    if (next === 'amount' && source === 'percent' && !amount.trim() && income > 0 && typedPercent) {
+      setAmount(String(Math.round(income * typedPercent) / 100));
+      setAmountCurrency(base);
+    }
+    if (next === 'percent' && source === 'amount' && income > 0 && amountInBase && amountInBase > 0) {
+      setPercent(String(Math.round((amountInBase / income) * 10000) / 100));
+    }
+    setSource(next);
+  };
+
   const save = () => {
     if (!name.trim()) return setError('Give the bucket a name, e.g. Emergency fund.');
     if (source === 'goal' && !goalId) return setError('Choose which goal this bucket follows.');
@@ -59,6 +79,7 @@ export default function BucketScreen() {
       percent: source === 'percent' ? (parseAmount(percent) ?? 0) : 0,
       source: source === 'percent' ? undefined : source,
       amount: source === 'amount' ? (parseAmount(amount) ?? 0) : undefined,
+      amountCurrency: source === 'amount' && amountCurrency !== base ? amountCurrency : undefined,
       goalId: source === 'goal' ? goalId : undefined,
       icon,
       color,
@@ -106,21 +127,39 @@ export default function BucketScreen() {
       <Field label="How much each month">
         <Segmented<BucketSource>
           value={source}
-          onChange={setSource}
+          onChange={switchSource}
           options={[
             { value: 'percent', label: '% of salary' },
-            { value: 'amount', label: 'Fixed' },
+            { value: 'amount', label: 'Amount' },
             { value: 'grid', label: 'Year grid' },
             { value: 'goal', label: 'Goal' },
           ]}
         />
       </Field>
       {source === 'percent' ? (
-        <Field label="Share of salary" hint="You can fine-tune percentages on the previous screen.">
+        <Field label="Share of salary" hint={income > 0 && typedPercent ? `≈ ${formatMoney((income * typedPercent) / 100, base)} a month` : 'Add your monthly salary to see the amount.'}>
           <Input value={percent} onChangeText={(t) => setPercent(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" suffix={<T muted>%</T>} />
         </Field>
       ) : null}
-      {source === 'amount' ? <AmountField label="Amount per month" value={amount} onChange={setAmount} currency={base} /> : null}
+      {source === 'amount' ? (
+        <>
+          <AmountField
+            label="Amount per month"
+            value={amount}
+            onChange={setAmount}
+            currency={amountCurrency}
+            onCurrencyPress={() => setCurOpen(true)}
+            hint={
+              amountInBase == null
+                ? typedAmount
+                  ? `No exchange rate for ${amountCurrency} yet — it counts as 0 until rates load.`
+                  : 'Any currency — tap the code to change it.'
+                : `${amountCurrency !== base ? `= ${formatMoney(amountInBase, base)}` : ''}${amountCurrency !== base && income > 0 ? ' · ' : ''}${income > 0 ? `${Math.round((amountInBase / income) * 1000) / 10}% of your salary` : ''}` || 'Any currency — tap the code to change it.'
+            }
+          />
+          <CurrencySheet visible={curOpen} onClose={() => setCurOpen(false)} value={amountCurrency} onSelect={setAmountCurrency} />
+        </>
+      ) : null}
       {source === 'grid' ? (
         <T v="small" muted>
           Uses that month’s total from your year expense grid — for example all your living costs in one bucket.
