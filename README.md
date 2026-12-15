@@ -83,8 +83,8 @@ Google Sign-In uses native code, so the phone app needs a **development build** 
 
 ```bash
 npx eas-cli@latest login
-npx eas-cli@latest build --profile development --platform android   # installable APK
-npx expo start --dev-client
+npx eas-cli@latest build --profile preview --platform android       # standalone APK you can install on your phone
+npx expo start --dev-client   # only for the `development` profile: the app then loads its code from your computer
 ```
 
 Use `--profile preview` for a standalone test APK, `--profile production` for the Play Store / App Store.
@@ -99,8 +99,8 @@ You only do this once, as the developer. Users never need any setup — they jus
    - **Android**: package `com.selflesscompounding.app` + the SHA-1 of your signing key (`npx eas-cli@latest credentials`, or Play Console → App integrity once on Play).
    - **iOS**: bundle ID `com.selflesscompounding.app`. Copy its *iOS URL scheme* (`com.googleusercontent.apps.…`) into `app.json` → the `@react-native-google-signin/google-signin` plugin's `iosUrlScheme`.
    - **Web application**: needed by Google Sign-In on Android.
-4. `cp .env.example .env` and paste the Web and iOS client IDs. (If you change the package / bundle ID in `app.json`, use the new one in step 3.)
-5. Rebuild the development build.
+4. Paste the **Web** client ID (and the iOS one, if you build for iPhone) into the `env` block of each build profile in `eas.json`. Cloud builds do **not** upload gitignored files, so a local `.env` is only used by `npx expo start`. Client IDs are not secrets, so committing them is fine. (If you change the package / bundle ID in `app.json`, use the new one in step 3.)
+5. Rebuild the app. The SHA-1 stays the same as long as EAS keeps using the same keystore.
 
 ## Project layout
 
