@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { totalPercent } from '@/lib/allocation';
 import { parseAmount } from '@/lib/money';
-import type { Bucket, BucketKind, BudgetGroup, ID } from '@/lib/types';
+import { live } from '@/lib/ledger';
+import type { Bucket, BucketKind, BucketSource, BudgetGroup, ID } from '@/lib/types';
 import { useAccounts, useCategories, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
-import { CategoryMultiSheet } from '@/ui/pickers';
+import { AmountField, CategoryMultiSheet } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
 
 const ICONS = ['home', 'party-popper', 'shield-check', 'timer-sand', 'chart-line', 'piggy-bank', 'cart', 'shopping', 'hand-heart', 'school', 'credit-card-clock', 'airplane', 'glass-cocktail', 'gift', 'laptop', 'car', 'ring', 'mosque', 'camera', 'medical-bag', 'baby-carriage', 'dumbbell', 'palm-tree', 'cash-multiple', 'flag-checkered'];
@@ -32,9 +33,15 @@ export default function BucketScreen() {
 
   const [name, setName] = useState(existing?.name ?? '');
   const [percent, setPercent] = useState(String(existing?.percent ?? Math.max(0, Math.round((100 - totalPercent(others)) * 1000) / 1000)));
+  const [source, setSource] = useState<BucketSource>(existing?.source ?? 'percent');
+  const [amount, setAmount] = useState(existing?.amount != null ? String(existing.amount) : '');
+  const [goalId, setGoalId] = useState<ID | undefined>(existing?.goalId);
+  const goals = live(data.goals);
+  const base = data.settings.baseCurrency;
   const [kind, setKind] = useState<BucketKind>(existing?.kind ?? 'spend');
   const [icon, setIcon] = useState(existing?.icon ?? 'piggy-bank');
-  const [color, setColor] = useState(existing?.color ?? COLORS[0]);
+  // A new bucket gets a colour no other bucket is using, so the split bar stays readable.
+  const [color, setColor] = useState(existing?.color ?? COLORS.find((col) => !others.some((b) => b.color === col)) ?? COLORS[0]);
   const [groups, setGroups] = useState<BudgetGroup[]>(existing?.groups ?? []);
   const [categoryIds, setCategoryIds] = useState<ID[]>(existing?.categoryIds ?? []);
   const [accountIds, setAccountIds] = useState<ID[]>(existing?.accountIds ?? []);
@@ -45,10 +52,14 @@ export default function BucketScreen() {
 
   const save = () => {
     if (!name.trim()) return setError('Give the bucket a name, e.g. Emergency fund.');
+    if (source === 'goal' && !goalId) return setError('Choose which goal this bucket follows.');
     const bucket: Bucket = {
       id: existing?.id ?? newId(),
       name: name.trim(),
-      percent: parseAmount(percent) ?? 0,
+      percent: source === 'percent' ? (parseAmount(percent) ?? 0) : 0,
+      source: source === 'percent' ? undefined : source,
+      amount: source === 'amount' ? (parseAmount(amount) ?? 0) : undefined,
+      goalId: source === 'goal' ? goalId : undefined,
       icon,
       color,
       kind,
@@ -92,9 +103,59 @@ export default function BucketScreen() {
       <Field label="Name" error={error}>
         <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Emergency fund, Guilt free, Hajj fund" autoFocus={!existing} />
       </Field>
-      <Field label="Share of salary" hint="You can fine-tune percentages on the previous screen.">
-        <Input value={percent} onChangeText={(t) => setPercent(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" suffix={<T muted>%</T>} />
+      <Field label="How much each month">
+        <Segmented<BucketSource>
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: 'percent', label: '% of salary' },
+            { value: 'amount', label: 'Fixed' },
+            { value: 'grid', label: 'Year grid' },
+            { value: 'goal', label: 'Goal' },
+          ]}
+        />
       </Field>
+      {source === 'percent' ? (
+        <Field label="Share of salary" hint="You can fine-tune percentages on the previous screen.">
+          <Input value={percent} onChangeText={(t) => setPercent(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" suffix={<T muted>%</T>} />
+        </Field>
+      ) : null}
+      {source === 'amount' ? <AmountField label="Amount per month" value={amount} onChange={setAmount} currency={base} /> : null}
+      {source === 'grid' ? (
+        <T v="small" muted>
+          Uses that month’s total from your year expense grid — for example all your living costs in one bucket.
+        </T>
+      ) : null}
+      {source === 'goal' ? (
+        <Field label="Follows the monthly contribution of" hint="Change the amount on the goal and this bucket follows.">
+          {goals.length ? (
+            <Row wrap>
+              {goals.map((g) => (
+                <Chip
+                  key={g.id}
+                  label={g.name}
+                  icon={g.icon ?? 'flag-checkered'}
+                  color={g.color}
+                  active={goalId === g.id}
+                  onPress={() => {
+                    setGoalId(g.id);
+                    if (!existing) {
+                      // Borrow the goal's look so the bucket is recognisable at a glance.
+                      setIcon(g.icon ?? 'flag-checkered');
+                      setColor(g.color);
+                      if (!name.trim()) setName(g.name);
+                    }
+                  }}
+                />
+              ))}
+            </Row>
+          ) : (
+            <T v="small" muted>
+              Add a goal first (Plan tab → Year plan).
+            </T>
+          )}
+        </Field>
+      ) : null}
       <Field label="Type" hint={kind === 'spend' ? 'Aim to stay under the amount.' : 'Aim to reach the amount.'}>
         <Segmented<BucketKind>
           value={kind}

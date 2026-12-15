@@ -315,3 +315,120 @@ describe('merging the salary split and the year grid between phones', () => {
     expect(m.planLines.find((l) => l.id === 'rent')!.months[0]).toBe(50000);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* A full plan written in rupees, not percentages                       */
+/* ------------------------------------------------------------------ */
+
+describe('a salary planned in fixed rupee amounts', () => {
+  const SALARY = 166991;
+  const living: [string, number][] = [['Home contribution', 60000], ['Internet', 2500], ['Netflix', 1000], ['Spotify', 500], ['F1 subscription', 900], ['Gym', 2500], ['Transport', 14000], ['Food', 15000], ['Cause / charity', 3000]];
+
+  const make = (marriageMonthly: number): AppData => {
+    const d = fresh();
+    d.settings = { ...d.settings, monthlyIncome: SALARY, survivalMode: 'plan' };
+    for (const [name, amt] of living) d.planLines.push({ id: name, year: 2027, name, months: buildMonths('monthly', amt, { currency: 'PKR' }), ...base });
+    const goal = (id: string, name: string, target: number, monthly: number) => ({ id, name, target, saved: 0, monthly, currency: 'PKR', color: '#000', year: 2027, priority: 'must' as const, ...base });
+    d.goals.push(goal('m', 'Marriage', 2000000, marriageMonthly), goal('u', 'University fees', 220000, 18333), goal('f', 'Mutual funds', 120000, 10000));
+    d.allocation = {
+      updatedAt: 1,
+      base: 'salary',
+      rounding: 1,
+      absorb: true,
+      buckets: [
+        { id: 'b1', name: 'Living expenses', percent: 0, source: 'grid', icon: 'home', color: '#000', kind: 'spend', groups: ['need', 'want'] },
+        { id: 'b2', name: 'Marriage fund', percent: 0, source: 'goal', goalId: 'm', icon: 'ring', color: '#000', kind: 'save' },
+        { id: 'b3', name: 'University fund', percent: 0, source: 'goal', goalId: 'u', icon: 'school', color: '#000', kind: 'save' },
+        { id: 'b4', name: 'Mutual funds', percent: 0, source: 'amount', amount: 10000, icon: 'chart-line', color: '#000', kind: 'save' },
+      ],
+    };
+    return d;
+  };
+
+  it('adds up the living costs: 99,400 a month, 1,192,800 a year', () => {
+    const d = make(39258);
+    expect(monthTotals(d.planLines, 'PKR')[0]).toBe(99400);
+    expect(yearTotal(d.planLines, 'PKR')).toBe(1192800);
+  });
+
+  it('assigns every rupee of the salary: nothing left over', () => {
+    const d = make(39258);
+    const v = allocationView(d, [], '2027-03', null, 0)!;
+    expect(v.rows.map((r) => r.planned)).toEqual([99400, 39258, 18333, 10000]);
+    expect(v.allocated).toBe(SALARY);
+    expect(v.remaining).toBe(0);
+    expect(v.allPercent).toBe(false);
+  });
+
+  it('shows what is still unassigned when the marriage contribution is only 20,000', () => {
+    const d = make(20000);
+    const v = allocationView(d, [], '2027-03', null, 0)!;
+    expect(v.allocated).toBe(147733);
+    expect(v.remaining).toBe(19258);
+  });
+
+  it('reports over-allocation as a negative remainder', () => {
+    const d = make(60000);
+    expect(allocationView(d, [], '2027-03', null, 0)!.remaining).toBe(-1 * (99400 + 60000 + 18333 + 10000 - SALARY));
+  });
+
+  it('mixes percent and fixed buckets: percentages are shares of the whole salary', () => {
+    const d = fresh();
+    d.settings = { ...d.settings, monthlyIncome: 100000 };
+    d.allocation = {
+      updatedAt: 1,
+      base: 'salary',
+      rounding: 0,
+      absorb: true,
+      buckets: [
+        { id: 'a', name: 'Fixed', percent: 0, source: 'amount', amount: 30000, icon: 'home', color: '#000', kind: 'spend' },
+        { id: 'b', name: 'Share', percent: 20, icon: 'home', color: '#000', kind: 'save' },
+      ],
+    };
+    const v = allocationView(d, [], '2027-03', null, 0)!;
+    expect(v.rows.map((r) => r.planned)).toEqual([30000, 20000]);
+    expect(v.remaining).toBe(50000);
+  });
+
+  it('projects 39,258 a month into 4.71 lac by December, not 20 lac', () => {
+    const p = buildYearPlan({ data: make(39258), entries: [], rates: null, year: 2027, todayStr: '2026-12-15' });
+    const m = p.goals.find((g) => g.goal.name === 'Marriage')!;
+    expect(m.monthly).toBe(39258);
+    expect(m.projected).toBe(471096);
+    expect(m.shortBy).toBe(2000000 - 471096);
+    expect(m.onTrack).toBe(false);
+    expect(m.monthlyNeeded).toBeCloseTo(166666.67, 1);
+    // At that pace: 51 monthly contributions from January 2027 → the last one in March 2031.
+    expect(m.monthsToTarget).toBe(51);
+    expect(m.etaMonth).toBe('2031-03');
+  });
+
+  it('treats the university and mutual-fund goals as on track', () => {
+    const p = buildYearPlan({ data: make(39258), entries: [], rates: null, year: 2027, todayStr: '2026-12-15' });
+    expect(p.goals.find((g) => g.goal.name === 'University fees')!.onTrack).toBe(true); // 18,333 × 12 = 219,996 ≈ 220,000
+    const mf = p.goals.find((g) => g.goal.name === 'Mutual funds')!;
+    expect(mf.onTrack).toBe(true);
+    expect(mf.monthsToTarget).toBe(12);
+    expect(mf.etaMonth).toBe('2027-12');
+  });
+
+  it('shows the monthly picture and how much more income would be needed', () => {
+    const full = buildYearPlan({ data: make(39258), entries: [], rates: null, year: 2027, todayStr: '2026-12-15' });
+    expect(full.incomeMonthly).toBe(SALARY);
+    expect(full.contributionsMonthly).toBe(39258 + 18333 + 10000);
+    expect(full.leftMonthly).toBe(0);
+    // To reach 20 lac in 12 months you need 166,667 a month, i.e. about 127,409 more than today's 39,258.
+    expect(Math.round(full.extraIncomeNeeded)).toBeGreaterThan(127000);
+    expect(Math.round(full.extraIncomeNeeded)).toBeLessThan(127500);
+    const spare = buildYearPlan({ data: make(20000), entries: [], rates: null, year: 2027, todayStr: '2026-12-15' });
+    expect(spare.leftMonthly).toBe(19258);
+  });
+
+  it('has no projection without a monthly contribution', () => {
+    const d = make(39258);
+    d.goals[0] = { ...d.goals[0], monthly: undefined };
+    const p = buildYearPlan({ data: d, entries: [], rates: null, year: 2027, todayStr: '2026-12-15' });
+    expect(p.goals[0].monthsToTarget).toBeNull();
+    expect(p.goals[0].etaMonth).toBeNull();
+  });
+});

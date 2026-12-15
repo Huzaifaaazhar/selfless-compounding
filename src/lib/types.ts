@@ -109,6 +109,8 @@ export interface Goal extends Entity {
   /** Money needed for this goal in `year`. */
   target: number;
   saved: number;
+  /** What you plan to put toward it each month (goal currency). Drives the projection. */
+  monthly?: number;
   currency: CurrencyCode;
   deadline?: ISODate;
   color: string;
@@ -124,6 +126,13 @@ export interface Goal extends Entity {
 
 export type BucketKind = 'spend' | 'save';
 
+/** Where a bucket's monthly amount comes from. */
+export type BucketSource =
+  | 'percent' // a share of the salary
+  | 'amount' // a fixed amount every month
+  | 'grid' // the month's total in the year expense grid (e.g. all living costs)
+  | 'goal'; // the monthly contribution set on a goal
+
 /**
  * One slice of income, e.g. "Emergency fund 10%". What counts toward it is
  * defined by 50/30/20-style groups, specific categories, and/or accounts that
@@ -132,8 +141,13 @@ export type BucketKind = 'spend' | 'save';
 export interface Bucket {
   id: ID;
   name: string;
-  /** Share of income, 0–100. */
+  /** Share of income, 0–100. Used when `source` is 'percent' (the default). */
   percent: number;
+  source?: BucketSource;
+  /** Fixed monthly amount, in the base currency (source 'amount'). */
+  amount?: number;
+  /** Goal whose monthly contribution this bucket follows (source 'goal'). */
+  goalId?: ID;
   icon: string;
   color: string;
   /** spend: stay under the amount. save: reach the amount. */

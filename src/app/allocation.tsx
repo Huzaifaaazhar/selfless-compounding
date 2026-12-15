@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ROUNDING_STEPS, bucketAmounts, totalPercent } from '@/lib/allocation';
+import { ROUNDING_STEPS, plannedAmounts, sourceOf, totalPercent } from '@/lib/allocation';
 import { currentMonth } from '@/lib/dates';
 import { summarizeMonth } from '@/lib/ledger';
 import { formatMoney, parseAmount } from '@/lib/money';
@@ -50,7 +50,10 @@ export default function AllocationScreen() {
   const incomeBase = plan?.base === 'actual' ? monthIncome : (data.settings.monthlyIncome ?? 0);
   const rounding = plan?.rounding ?? 1;
   const absorb = plan?.absorb ?? true;
-  const amounts = useMemo(() => bucketAmounts(incomeBase, buckets.map((b) => b.percent), { rounding, absorb, currency: base }), [incomeBase, buckets, rounding, absorb, base]);
+  const amounts = useMemo(() => plannedAmounts(data, buckets, incomeBase, currentMonth(), rates, { rounding, absorb }), [data, buckets, incomeBase, rates, rounding, absorb]);
+  const allPercent = buckets.every((b) => sourceOf(b) === 'percent');
+  const allocated = amounts.reduce((a, v) => a + v, 0);
+  const unassigned = Math.round((incomeBase - allocated) * 100) / 100;
   const total = totalPercent(buckets);
   const remaining = Math.round((100 - total) * 1000) / 1000;
   const largest = buckets.reduce<number>((best, b, i) => (b.percent > (buckets[best]?.percent ?? -1) ? i : best), 0);
@@ -106,7 +109,7 @@ export default function AllocationScreen() {
         <>
           <SectionHeader title="Your split" />
           <Card style={{ gap: space.md }}>
-            <StackedBar segments={buckets.map((b) => ({ id: b.id, value: b.percent, color: b.color }))} height={16} />
+            <StackedBar segments={buckets.map((b, i) => ({ id: b.id, value: incomeBase > 0 ? amounts[i] : b.percent, color: b.color }))} height={16} />
             {buckets.map((b, i) => (
               <Row key={`${b.id}:${rev}`} gap={space.md}>
                 <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }} onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })}>
@@ -120,27 +123,62 @@ export default function AllocationScreen() {
                     </T>
                   </View>
                 </Pressable>
-                <View style={{ width: 104 }}>
-                  <PercentInput value={b.percent} onChange={(v) => setPercent(b.id, v)} />
-                </View>
+                {sourceOf(b) === 'percent' ? (
+                  <View style={{ width: 104 }}>
+                    <PercentInput value={b.percent} onChange={(v) => setPercent(b.id, v)} />
+                  </View>
+                ) : (
+                  <Pressable onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })} style={{ width: 104, alignItems: 'flex-end' }}>
+                    <T v="small" color={c.primary} bold>
+                      {sourceOf(b) === 'amount' ? 'Fixed' : sourceOf(b) === 'grid' ? 'Year grid' : 'Goal'}
+                    </T>
+                    <T v="small" faint>
+                      {incomeBase > 0 ? `${Math.round((amounts[i] / incomeBase) * 1000) / 10}%` : ''}
+                    </T>
+                  </Pressable>
+                )}
               </Row>
             ))}
-            <Row between>
-              <T v="small" muted>
-                Total
-              </T>
-              <T v="h3" color={Math.abs(remaining) < 0.001 ? c.good : c.danger}>
-                {total}%{incomeBase > 0 ? ` · ${formatMoney(amounts.reduce((a, v) => a + v, 0), base)}` : ''}
-              </T>
-            </Row>
-            {Math.abs(remaining) >= 0.001 ? (
-              <View style={{ gap: space.sm }}>
-                <T v="small" color={c.danger}>
-                  {remaining > 0 ? `${remaining}% is not assigned yet.` : `${-remaining}% too much — percentages should add up to 100.`}
+            {allPercent ? (
+              <>
+                <Row between>
+                  <T v="small" muted>
+                    Total
+                  </T>
+                  <T v="h3" color={Math.abs(remaining) < 0.001 ? c.good : c.danger}>
+                    {total}%{incomeBase > 0 ? ` · ${formatMoney(allocated, base)}` : ''}
+                  </T>
+                </Row>
+                {Math.abs(remaining) >= 0.001 ? (
+                  <View style={{ gap: space.sm }}>
+                    <T v="small" color={c.danger}>
+                      {remaining > 0 ? `${remaining}% is not assigned yet.` : `${-remaining}% too much — percentages should add up to 100.`}
+                    </T>
+                    <Button title={`${remaining > 0 ? 'Add' : 'Take'} ${Math.abs(remaining)}% ${remaining > 0 ? 'to' : 'from'} ${buckets[largest].name}`} kind="secondary" small onPress={fixRemaining} />
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Row between>
+                  <T v="small" muted>
+                    Given a job
+                  </T>
+                  <T v="money">{formatMoney(allocated, base)}</T>
+                </Row>
+                <Row between>
+                  <T bold color={Math.abs(unassigned) < 0.5 ? c.good : unassigned > 0 ? c.warn : c.danger}>
+                    {unassigned < -0.5 ? 'Over by' : 'Unassigned'}
+                  </T>
+                  <T v="h3" color={Math.abs(unassigned) < 0.5 ? c.good : unassigned > 0 ? c.warn : c.danger}>
+                    {formatMoney(Math.abs(unassigned), base)}
+                  </T>
+                </Row>
+                <T v="small" faint>
+                  {Math.abs(unassigned) < 0.5 ? 'Every rupee of your salary has a purpose.' : unassigned > 0 ? 'Add a bucket or raise one to use the rest.' : 'You have planned more than you earn.'}
                 </T>
-                <Button title={`${remaining > 0 ? 'Add' : 'Take'} ${Math.abs(remaining)}% ${remaining > 0 ? 'to' : 'from'} ${buckets[largest].name}`} kind="secondary" small onPress={fixRemaining} />
-              </View>
-            ) : null}
+              </>
+            )}
             <Button title="Add your own bucket" kind="ghost" icon="plus" small onPress={() => router.push('/bucket')} />
           </Card>
         </>

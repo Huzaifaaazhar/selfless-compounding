@@ -1,6 +1,7 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { monthLabel } from '@/lib/dates';
 import { formatMoney, parseAmount } from '@/lib/money';
 import type { SurvivalMode } from '@/lib/types';
 import { PRIORITY_LABEL, buildYearPlan, type GoalRow } from '@/lib/yearplan';
@@ -43,7 +44,8 @@ export default function YearPlanScreen() {
   const rates = useRates();
   const updateSettings = useStore((s) => s.updateSettings);
   const base = data.settings.baseCurrency;
-  const [year, setYear] = useState(new Date().getFullYear());
+  const params = useLocalSearchParams<{ year?: string }>();
+  const [year, setYear] = useState(Number(params.year) || new Date().getFullYear());
   const [manual, setManual] = useState(data.settings.survivalManual ? String(data.settings.survivalManual) : '');
   const [income, setIncome] = useState(data.settings.monthlyIncome ? String(data.settings.monthlyIncome) : '');
   const mode = data.settings.survivalMode ?? 'manual';
@@ -166,9 +168,21 @@ export default function YearPlanScreen() {
           {r.saved > 0 ? <ProgressBar value={r.saved / Math.max(1, r.need)} color={r.goal.color} /> : null}
           <T v="small" muted>
             {r.saved > 0 ? `Saved ${money(r.saved, true)} of ${money(r.need, true)}` : 'Nothing saved yet'}
-            {r.remaining > 0 && plan.monthsLeft > 0 ? ` · put aside ${money(r.monthlyNeeded)} a month for the ${plan.monthsLeft} month${plan.monthsLeft === 1 ? '' : 's'} left` : ''}
+            {r.remaining > 0 && plan.monthsLeft > 0 && r.monthly === 0 ? ` · put aside ${money(r.monthlyNeeded)} a month for the ${plan.monthsLeft} month${plan.monthsLeft === 1 ? '' : 's'} left` : ''}
           </T>
-          {plan.expectedYearly > 0 ? (
+          {r.monthly > 0 ? (
+            <View style={{ gap: 2 }}>
+              <T v="small" color={r.onTrack ? c.good : c.warn}>
+                At {money(r.monthly)} a month you’ll have {money(r.projected)} by December {year}
+                {r.onTrack ? ' — on track.' : ` — ${money(r.shortBy)} short.`}
+              </T>
+              {!r.onTrack && r.monthsToTarget != null && r.etaMonth ? (
+                <T v="small" muted>
+                  At that pace you’d reach it in {r.monthsToTarget} months ({monthLabel(r.etaMonth, true)}), or put aside {money(r.monthlyNeeded)} a month to make {year}.
+                </T>
+              ) : null}
+            </View>
+          ) : plan.expectedYearly > 0 ? (
             <T v="small" color={statusColor(r)}>
               {statusText(r)}
             </T>
@@ -180,6 +194,50 @@ export default function YearPlanScreen() {
           <Chip key={label} label={label} icon={icon} onPress={() => router.push({ pathname: '/goal', params: { name: label, icon, year: String(year) } })} />
         ))}
       </Row>
+
+      {plan.incomeMonthly > 0 ? (
+        <>
+          <SectionHeader title="Your monthly picture" />
+          <Card style={{ gap: space.sm }}>
+            <Row between>
+              <T>Salary</T>
+              <T v="money">{money(plan.incomeMonthly)}</T>
+            </Row>
+            <Row between>
+              <T>Living costs</T>
+              <T v="money" color={c.expense}>
+                −{money(plan.survival.monthly)}
+              </T>
+            </Row>
+            {plan.goals
+              .filter((r) => r.monthly > 0)
+              .map((r) => (
+                <Row key={r.goal.id} between>
+                  <T numberOfLines={1} style={{ flex: 1 }}>
+                    {r.goal.name}
+                  </T>
+                  <T v="money" color={c.expense}>
+                    −{money(r.monthly)}
+                  </T>
+                </Row>
+              ))}
+            <Divider />
+            <Row between>
+              <T bold color={plan.leftMonthly >= -0.5 ? c.good : c.danger}>
+                {plan.leftMonthly >= -0.5 ? 'Left each month' : 'Over by'}
+              </T>
+              <T v="h3" color={plan.leftMonthly >= -0.5 ? c.good : c.danger}>
+                {money(Math.abs(plan.leftMonthly))}
+              </T>
+            </Row>
+            {plan.extraIncomeNeeded > 0.5 ? (
+              <T v="small" muted>
+                To have every goal by December {year} you would need about {money(plan.extraIncomeNeeded)} more income a month — or give the bigger goals more time.
+              </T>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title="The full picture" />
       <Card style={{ gap: space.md }}>

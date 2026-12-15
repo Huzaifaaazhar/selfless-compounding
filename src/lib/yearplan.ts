@@ -166,6 +166,18 @@ export interface GoalRow {
   /** How much of `need` the income can pay for after living costs and higher-priority goals. */
   funded: number;
   status: 'covered' | 'partial' | 'unfunded';
+  /** Planned monthly contribution, in the base currency (0 if none). */
+  monthly: number;
+  /** saved + monthly × months left in the year. */
+  projected: number;
+  /** How far short of the target that pace leaves you. */
+  shortBy: number;
+  /** At the planned pace the target is reached within the year. */
+  onTrack: boolean;
+  /** Contributions needed to reach the target at the planned pace (null without a contribution). */
+  monthsToTarget: number | null;
+  /** The month (YYYY-MM) of the last contribution needed at the planned pace. */
+  etaMonth: string | null;
 }
 
 export interface YearPlan {
@@ -183,6 +195,14 @@ export interface YearPlan {
   /** expectedYearly − totalNeeded (negative = short). */
   surplus: number;
   survivalCovered: boolean;
+  /** Monthly income (salary, or the recent average). */
+  incomeMonthly: number;
+  /** Total of the planned monthly goal contributions. */
+  contributionsMonthly: number;
+  /** Income − living costs − planned contributions, per month (negative = overspent). */
+  leftMonthly: number;
+  /** Extra monthly income needed for every goal to be reached on time. */
+  extraIncomeNeeded: number;
 }
 
 export function buildYearPlan(args: { data: AppData; entries: LedgerEntry[]; rates: RatesSnapshot | null; year: number; todayStr?: string }): YearPlan {
@@ -220,6 +240,7 @@ export function buildYearPlan(args: { data: AppData; entries: LedgerEntry[]; rat
     .filter((g) => goalYear(g, curYear) === year)
     .sort((a, b) => RANK[a.priority ?? 'want'] - RANK[b.priority ?? 'want'] || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt - b.createdAt);
 
+  const curMonthKey = monthKey(todayStr);
   let available = Math.max(0, expectedYearly - surv.yearly);
   const rows: GoalRow[] = goals.map((goal) => {
     const need = convert(goal.target, goal.currency, base, rates) ?? goal.target;
@@ -227,6 +248,11 @@ export function buildYearPlan(args: { data: AppData; entries: LedgerEntry[]; rat
     const funded = Math.min(need, available);
     available -= funded;
     const remaining = Math.max(0, need - saved);
+    const monthly = goal.monthly ? (convert(goal.monthly, goal.currency, base, rates) ?? goal.monthly) : 0;
+    const projected = saved + monthly * monthsLeft;
+    const monthsToTarget = monthly > 0 ? (remaining > 0 ? Math.ceil(remaining / monthly - 1e-9) : 0) : null;
+    // Contributions start this month, or in January if the goal is for a later year.
+    const startMonth = year > curYear ? `${year}-01` : curMonthKey;
     return {
       goal,
       need,
@@ -235,12 +261,25 @@ export function buildYearPlan(args: { data: AppData; entries: LedgerEntry[]; rat
       monthlyNeeded: remaining / Math.max(1, monthsLeft),
       funded,
       status: funded >= need - 0.005 ? 'covered' : funded > 0 ? 'partial' : 'unfunded',
+      monthly,
+      projected,
+      shortBy: Math.max(0, need - projected),
+      onTrack: projected >= need - Math.max(1, need * 0.001),
+      monthsToTarget,
+      etaMonth: monthsToTarget == null ? null : monthsToTarget === 0 ? startMonth : addMonths(startMonth, monthsToTarget - 1),
     };
   });
 
   const goalsTotal = rows.reduce((a, r) => a + r.need, 0);
   const totalNeeded = surv.yearly + goalsTotal;
+  const incomeMonthly = expectedYearly / 12;
+  const contributionsMonthly = rows.reduce((a, r) => a + r.monthly, 0);
+  const requiredContrib = rows.reduce((a, r) => a + r.monthlyNeeded, 0);
   return {
+    incomeMonthly,
+    contributionsMonthly,
+    leftMonthly: incomeMonthly - surv.monthly - contributionsMonthly,
+    extraIncomeNeeded: incomeMonthly > 0 ? Math.max(0, surv.monthly + requiredContrib - incomeMonthly) : 0,
     year,
     monthsLeft,
     survival: surv,

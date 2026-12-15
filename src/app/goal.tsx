@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView } from 'react-native';
 import { ACCOUNT_COLORS } from '@/lib/defaults';
-import { parseAmount } from '@/lib/money';
+import { formatMoney, parseAmount } from '@/lib/money';
 import type { GoalPriority } from '@/lib/types';
 import { PRIORITY_LABEL } from '@/lib/yearplan';
 import { useData } from '@/state/derived';
@@ -26,6 +26,7 @@ export default function GoalScreen() {
   const [target, setTarget] = useState(existing ? String(existing.target) : '');
   const [saved, setSaved] = useState(existing ? String(existing.saved) : '0');
   const [add, setAdd] = useState('');
+  const [monthly, setMonthly] = useState(existing?.monthly ? String(existing.monthly) : '');
   const [currency, setCurrency] = useState(existing?.currency ?? data.settings.baseCurrency);
   const [year, setYear] = useState(existing?.year ?? (existing?.deadline ? Number(existing.deadline.slice(0, 4)) : Number(params.year) || thisYear));
   const [priority, setPriority] = useState<GoalPriority>(existing?.priority ?? 'want');
@@ -34,6 +35,9 @@ export default function GoalScreen() {
   const [color, setColor] = useState(existing?.color ?? ACCOUNT_COLORS[data.goals.length % ACCOUNT_COLORS.length]);
   const [error, setError] = useState<string | null>(null);
   const years = [...new Set([thisYear, thisYear + 1, thisYear + 2, thisYear + 3, year])].sort();
+  const monthsLeft = year < thisYear ? 0 : year === thisYear ? 12 - new Date().getMonth() : 12;
+  const remaining = Math.max(0, (parseAmount(target) ?? 0) - (parseAmount(saved) ?? 0));
+  const needed = monthsLeft > 0 && remaining > 0 ? Math.ceil(remaining / monthsLeft) : 0;
 
   const save = () => {
     const t = parseAmount(target);
@@ -41,7 +45,7 @@ export default function GoalScreen() {
     if (!t || t <= 0) return setError('Enter how much money it needs.');
     const s = (parseAmount(saved) ?? 0) + (parseAmount(add) ?? 0);
     if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return setError('Use YYYY-MM-DD for the date.');
-    upsert('goals', { id: existing?.id ?? newId(), name: name.trim(), target: t, saved: s, currency, deadline: deadline || undefined, color, year, icon, priority });
+    upsert('goals', { id: existing?.id ?? newId(), name: name.trim(), target: t, saved: s, monthly: parseAmount(monthly) || undefined, currency, deadline: deadline || undefined, color, year, icon, priority });
     router.back();
   };
 
@@ -92,6 +96,14 @@ export default function GoalScreen() {
         />
       </Field>
       <AmountField label="Saved so far" value={saved} onChange={setSaved} currency={currency} />
+      <AmountField
+        label="Monthly contribution (optional)"
+        value={monthly}
+        onChange={setMonthly}
+        currency={currency}
+        hint={needed ? `To have it all by December ${year} you would put aside ${formatMoney(needed, currency)} a month.` : 'What you plan to put toward it each month. The year plan shows where that gets you.'}
+      />
+      {needed ? <Button title={`Use ${formatMoney(needed, currency)} a month`} kind="secondary" small onPress={() => setMonthly(String(needed))} style={{ alignSelf: 'flex-start' }} /> : null}
       {existing ? <AmountField label="Add to savings now" value={add} onChange={setAdd} currency={currency} hint="Added to 'saved so far' when you save." /> : null}
       <Field label="Exact date (optional)" hint="YYYY-MM-DD — otherwise the end of the chosen year.">
         <Input value={deadline} onChangeText={setDeadline} placeholder={`${year}-06-30`} keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'} />

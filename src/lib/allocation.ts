@@ -1,22 +1,30 @@
 /**
- * Salary split: divide an income into percentage buckets, then track how much
- * of each bucket has actually been spent or put aside this month.
+ * Salary split: divide an income into buckets, then track how much of each
+ * bucket has actually been spent or put aside this month.
+ *
+ * A bucket's monthly amount can be a share of the salary, a fixed amount, the
+ * month's total in the year expense grid (e.g. all living costs), or the
+ * monthly contribution of a goal. Whatever is left over is "unassigned".
  */
 import { monthKey } from './dates';
-import { categoryMap, type LedgerEntry } from './ledger';
+import { categoryMap, live, type LedgerEntry } from './ledger';
 import { convert, fromMinor, toMinor } from './money';
-import type { AppData, Bucket, Category, CurrencyCode, ID, RatesSnapshot } from './types';
+import type { AppData, Bucket, BucketSource, Category, CurrencyCode, ID, RatesSnapshot } from './types';
+import { monthTotals, planLinesFor } from './yearplan';
 
 export const ROUNDING_STEPS = [0, 1, 5, 10, 50, 100, 500];
 
-export function totalPercent(buckets: Pick<Bucket, 'percent'>[]): number {
-  return Math.round(buckets.reduce((a, b) => a + (b.percent || 0), 0) * 1000) / 1000;
+export const sourceOf = (b: Pick<Bucket, 'source'>): BucketSource => b.source ?? 'percent';
+
+/** Total of the percentage-based buckets. */
+export function totalPercent(buckets: Pick<Bucket, 'percent' | 'source'>[]): number {
+  return Math.round(buckets.filter((b) => sourceOf(b) === 'percent').reduce((a, b) => a + (b.percent || 0), 0) * 1000) / 1000;
 }
 
 /**
- * Amount for each bucket. `rounding` rounds every bucket to a multiple of that
- * step; with `absorb`, the largest bucket takes up the difference so that the
- * buckets add up to the income exactly (only when the percentages total 100).
+ * Amount for each percentage. `rounding` rounds every bucket to a multiple of
+ * that step; with `absorb`, the largest bucket takes up the difference so that
+ * the buckets add up to the income exactly (only when the percentages total 100).
  */
 export function bucketAmounts(income: number, percents: number[], opts: { rounding: number; absorb: boolean; currency: CurrencyCode }): number[] {
   const { rounding, absorb, currency } = opts;
@@ -39,6 +47,44 @@ export function bucketAmounts(income: number, percents: number[], opts: { roundi
   return rounded;
 }
 
+/** Monthly amount of every bucket for `month`, whatever its source. */
+export function plannedAmounts(
+  data: AppData,
+  buckets: Bucket[],
+  income: number,
+  month: string,
+  rates: RatesSnapshot | null,
+  opts: { rounding: number; absorb: boolean },
+): number[] {
+  const base = data.settings.baseCurrency;
+  const percentIdx = buckets.map((b, i) => (sourceOf(b) === 'percent' ? i : -1)).filter((i) => i >= 0);
+  const percentAmounts = bucketAmounts(
+    income,
+    percentIdx.map((i) => buckets[i].percent),
+    // Rounding the difference into a bucket only makes sense when the buckets are meant to be 100% of the income.
+    { rounding: opts.rounding, absorb: opts.absorb && percentIdx.length === buckets.length, currency: base },
+  );
+  const year = Number(month.slice(0, 4));
+  const monthIdx = Number(month.slice(5, 7)) - 1;
+  const grid = monthTotals(planLinesFor(data, year), base)[monthIdx] ?? 0;
+  const goals = new Map(live(data.goals).map((g) => [g.id, g]));
+  return buckets.map((b, i) => {
+    switch (sourceOf(b)) {
+      case 'amount':
+        return b.amount ?? 0;
+      case 'grid':
+        return grid;
+      case 'goal': {
+        const g = b.goalId ? goals.get(b.goalId) : undefined;
+        if (!g?.monthly) return 0;
+        return convert(g.monthly, g.currency, base, rates) ?? g.monthly;
+      }
+      default:
+        return percentAmounts[percentIdx.indexOf(i)] ?? 0;
+    }
+  });
+}
+
 /** Which bucket does spending in this category count toward? The most specific match wins. */
 export function bucketForCategory(buckets: Bucket[], cats: Map<ID, Category>, categoryId: ID | undefined): Bucket | undefined {
   if (!categoryId) return buckets.find((b) => b.groups?.includes('want'));
@@ -58,6 +104,8 @@ export interface BucketRow {
   actual: number;
   /** actual ÷ planned (0 when nothing is planned). */
   ratio: number;
+  /** planned as a share of the income. */
+  sharePct: number;
 }
 
 export interface AllocationView {
@@ -65,8 +113,15 @@ export interface AllocationView {
   rows: BucketRow[];
   /** Spending this month that doesn't belong to any bucket. */
   unassigned: number;
+  /** Total of the percentage-based buckets. */
   totalPct: number;
+  /** True when every bucket is a percentage (so the total should be 100). */
+  allPercent: boolean;
+  /** Sum of all bucket amounts. */
+  allocated: number;
   plannedTotal: number;
+  /** income − allocated: salary not given a job yet (negative = over-allocated). */
+  remaining: number;
 }
 
 export function allocationIncome(data: AppData, monthIncome: number): number {
@@ -80,11 +135,7 @@ export function allocationView(data: AppData, entries: LedgerEntry[], month: str
   if (!plan || !plan.buckets.length) return null;
   const base = data.settings.baseCurrency;
   const income = allocationIncome(data, monthIncome);
-  const planned = bucketAmounts(
-    income,
-    plan.buckets.map((b) => b.percent),
-    { rounding: plan.rounding, absorb: plan.absorb, currency: base },
-  );
+  const planned = plannedAmounts(data, plan.buckets, income, month, rates, { rounding: plan.rounding, absorb: plan.absorb });
   const cats = categoryMap(data);
   const actual = new Map<ID, number>();
   const add = (id: ID, v: number) => actual.set(id, (actual.get(id) ?? 0) + v);
@@ -109,7 +160,17 @@ export function allocationView(data: AppData, entries: LedgerEntry[], month: str
 
   const rows: BucketRow[] = plan.buckets.map((bucket, i) => {
     const a = Math.max(0, actual.get(bucket.id) ?? 0);
-    return { bucket, planned: planned[i], actual: a, ratio: planned[i] > 0 ? a / planned[i] : 0 };
+    return { bucket, planned: planned[i], actual: a, ratio: planned[i] > 0 ? a / planned[i] : 0, sharePct: income > 0 ? (planned[i] / income) * 100 : bucket.percent };
   });
-  return { income, rows, unassigned, totalPct: totalPercent(plan.buckets), plannedTotal: rows.reduce((a, r) => a + r.planned, 0) };
+  const allocated = rows.reduce((a, r) => a + r.planned, 0);
+  return {
+    income,
+    rows,
+    unassigned,
+    totalPct: totalPercent(plan.buckets),
+    allPercent: plan.buckets.every((b) => sourceOf(b) === 'percent'),
+    allocated,
+    plannedTotal: allocated,
+    remaining: fromMinor(toMinor(income, base) - toMinor(allocated, base), base),
+  };
 }

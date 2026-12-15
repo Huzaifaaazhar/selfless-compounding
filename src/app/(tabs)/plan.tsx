@@ -36,8 +36,12 @@ export default function Plan() {
   const cats = useMemo(() => categoryMap(data), [data]);
   const budgets = live(data.budgets).sort((a, b) => (cats.get(a.categoryId)?.name ?? '').localeCompare(cats.get(b.categoryId)?.name ?? ''));
   const view = useMemo(() => allocationView(data, entries, month, rates, s.income), [data, entries, month, rates, s.income]);
-  const year = new Date().getFullYear();
-  const yp = useMemo(() => buildYearPlan({ data, entries, rates, year }), [data, entries, rates, year]);
+  const thisYear = new Date().getFullYear();
+  const ypThis = useMemo(() => buildYearPlan({ data, entries, rates, year: thisYear }), [data, entries, rates, thisYear]);
+  const ypNext = useMemo(() => buildYearPlan({ data, entries, rates, year: thisYear + 1 }), [data, entries, rates, thisYear]);
+  // Near the end of the year, show next year when that is where the goals are.
+  const yp = ypThis.monthsLeft <= 2 && ypThis.goals.length === 0 && ypNext.goals.length > 0 ? ypNext : ypThis;
+  const year = yp.year;
   const hasYearPlan = yp.survival.yearly > 0 || yp.goals.length > 0;
   const money = (v: number, compact = false) => formatMoney(v, base, { compact });
   const budgetTotal = budgets.reduce((a, b) => a + b.amount, 0);
@@ -150,7 +154,7 @@ export default function Plan() {
                           {r.bucket.name}
                         </T>
                         <T v="small" faint>
-                          {r.bucket.percent}%
+                          {Math.round(r.sharePct * 10) / 10}%
                         </T>
                       </View>
                     </Row>
@@ -169,9 +173,14 @@ export default function Plan() {
                   {money(view.unassigned)} of spending this month isn’t in any bucket.
                 </T>
               ) : null}
-              {Math.abs(view.totalPct - 100) >= 0.001 ? (
+              {view.allPercent && Math.abs(view.totalPct - 100) >= 0.001 ? (
                 <T v="small" color={c.danger}>
                   Your buckets add up to {view.totalPct}%, not 100%.
+                </T>
+              ) : null}
+              {!view.allPercent && view.income > 0 && Math.abs(view.remaining) >= 0.5 ? (
+                <T v="small" color={view.remaining > 0 ? c.warn : c.danger}>
+                  {view.remaining > 0 ? `${money(view.remaining)} of your salary has no job yet.` : `Planned ${money(-view.remaining)} more than you earn.`}
                 </T>
               ) : null}
             </Card>
@@ -191,9 +200,9 @@ export default function Plan() {
           </>
         )}
 
-        <SectionHeader title={`Year plan · ${year}`} action="Open" onAction={() => router.push('/year-plan')} />
+        <SectionHeader title={`Year plan · ${year}`} action="Open" onAction={() => router.push({ pathname: '/year-plan', params: { year: String(year) } })} />
         {hasYearPlan ? (
-          <Card onPress={() => router.push('/year-plan')} style={{ gap: space.md }}>
+          <Card onPress={() => router.push({ pathname: '/year-plan', params: { year: String(year) } })} style={{ gap: space.md }}>
             <Row between>
               <View>
                 <T v="small" muted>
@@ -236,7 +245,7 @@ export default function Plan() {
               title="Plan your year"
               body="Work out what a year of living costs, then add goals on top — travel, a party, a gadget — and see if your income covers it all."
               action="Start the year plan"
-              onAction={() => router.push('/year-plan')}
+              onAction={() => router.push({ pathname: '/year-plan', params: { year: String(year) } })}
             />
           </Card>
         )}
