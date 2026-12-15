@@ -301,6 +301,8 @@ export interface Settings {
   /** How the "cost of surviving" is worked out. */
   survivalMode?: SurvivalMode;
   survivalManual?: number;
+  /** Your own exchange rates: `{ USD: 285 }` means 1 USD = 285 of the base currency. */
+  customRates?: Record<string, number>;
   updatedAt: number;
 }
 
@@ -344,6 +346,8 @@ export type CollectionItem<C extends CollectionName> = AppData[C][number];
 /** Exchange rates: units of each currency per 1 USD. Lower-case keys. */
 export interface RatesSnapshot {
   date: string;
+  /** When it was downloaded (0 for the rates that ship inside the app). */
   fetchedAt: number;
+  source?: 'bundled' | 'online';
   perUsd: Record<string, number>;
 }

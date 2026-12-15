@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "rates": "node scripts/update-rates.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

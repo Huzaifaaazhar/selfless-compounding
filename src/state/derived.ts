@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { pairwiseWithMe } from '@/lib/balances';
+import { applyCustomRates } from '@/lib/rates';
 import { accountBalances, ledgerEntries, live } from '@/lib/ledger';
 import { ME, type ID, type Person } from '@/lib/types';
 import { useStore } from './store';
@@ -8,8 +9,12 @@ export function useData() {
   return useStore((s) => s.data);
 }
 
+/** Exchange rates with the user's own overrides applied; always available, even offline. */
 export function useRates() {
-  return useStore((s) => s.rates);
+  const raw = useStore((s) => s.rates);
+  const base = useStore((s) => s.data.settings.baseCurrency);
+  const custom = useStore((s) => s.data.settings.customRates);
+  return useMemo(() => applyCustomRates(raw, base, custom), [raw, base, custom]);
 }
 
 export function useBase() {

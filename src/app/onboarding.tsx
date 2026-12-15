@@ -81,6 +81,7 @@ export default function Onboarding() {
               ['shield-lock', 'Your data stays yours', 'No accounts, no servers, no tracking. Data lives on this phone.'],
               ['google-drive', 'Optional Google Drive sync', 'Backed up to a private folder in your own Drive — switch phones and it all comes back.'],
               ['lock', 'Optional encryption', 'Lock backups with a passphrase so even Google cannot read them.'],
+              ['wifi-off', 'Works without internet', 'Everything runs on the phone, including receipt scanning and currency conversion. Internet is only used to refresh exchange rates and sync with Google Drive.'],
             ].map(([icon, title, body]) => (
               <Row key={title} gap={space.md} style={{ alignItems: 'flex-start' }}>
                 <IconBubble icon={icon} color={c.primary} size={34} />

@@ -78,6 +78,7 @@ export default function More() {
         <ListRow icon="chart-donut" title="Salary split" subtitle="Divide your salary into percentage buckets" chevron onPress={() => router.push('/allocation')} />
         <ListRow icon="flag-checkered" title="Year plan & goals" subtitle="What you need to survive, plus your goals" chevron onPress={() => router.push('/year-plan')} />
         <ListRow icon="table-edit" title="Year budget grid" subtitle="Plan every expense for all 12 months" chevron onPress={() => router.push('/year-budget')} />
+        <ListRow icon="currency-usd" title="Exchange rates" subtitle="Built in, so it works offline · set your own" chevron onPress={() => router.push('/rates')} />
         <ListRow icon="wallet" title="Accounts" subtitle="Cash, bank, cards, wallets" chevron onPress={() => router.push('/accounts')} />
         <ListRow icon="shape" title="Categories" subtitle="Add or edit categories & sub-categories" chevron onPress={() => router.push('/categories')} />
         <ListRow icon="credit-card-clock" title="Subscriptions" subtitle="Netflix, Spotify, gym… what, when and which card" chevron onPress={() => router.push('/subscriptions')} />

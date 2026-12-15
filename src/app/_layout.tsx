@@ -64,6 +64,7 @@ export default function RootLayout() {
           <Stack.Screen name="year-plan" options={{ title: 'Year plan' }} />
           <Stack.Screen name="year-budget" options={{ title: 'Year budget' }} />
           <Stack.Screen name="plan-line" options={{ ...modal, title: 'Expense' }} />
+          <Stack.Screen name="rates" options={{ title: 'Exchange rates' }} />
           <Stack.Screen name="subscriptions" options={{ title: 'Subscriptions' }} />
           <Stack.Screen name="subscription" options={{ ...modal, title: 'Subscription' }} />
         </Stack.Protected>

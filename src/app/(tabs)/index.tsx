@@ -76,7 +76,7 @@ export default function Home() {
           <Pressable onPress={() => router.push('/sync')} hitSlop={8}>
             <Row gap={4}>
               <Icon
-                name={sync.status === 'syncing' ? 'cloud-sync' : sync.status === 'error' || sync.status === 'needs-passphrase' ? 'cloud-alert' : sync.user ? 'cloud-check' : 'cloud-off-outline'}
+                name={sync.status === 'syncing' ? 'cloud-sync' : sync.status === 'error' || sync.status === 'needs-passphrase' ? 'cloud-alert' : sync.status === 'offline' ? 'cloud-clock-outline' : sync.user ? 'cloud-check' : 'cloud-off-outline'}
                 color={sync.status === 'error' || sync.status === 'needs-passphrase' ? c.warn : sync.user ? c.primary : c.textFaint}
               />
             </Row>

@@ -73,7 +73,10 @@ export async function restoreSession(): Promise<DriveUser | null> {
     if (res.type !== 'success') return null;
     return { email: res.data.user.email, name: res.data.user.name };
   } catch {
-    return null;
+    // Offline: the silent sign-in cannot reach Google, but the account is remembered on the phone.
+    // Keep sync switched on so it simply catches up once there is a connection.
+    const cached = GoogleSignin.getCurrentUser();
+    return cached ? { email: cached.user.email, name: cached.user.name } : null;
   }
 }
 

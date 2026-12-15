@@ -65,11 +65,33 @@ Drive, optionally end-to-end encrypted.
 | All your data | App-private storage on the phone |
 | Google Drive sync (optional) | One backup file, uploaded **directly from the phone** to the app's hidden `appDataFolder` in **the user's own Drive**. Scope: `drive.appdata` only — the app can't see any other Drive files. |
 | Encryption (optional) | Backup sealed on-device with AES-256-GCM, key from the user's passphrase via scrypt. Google stores only ciphertext. Passphrase kept in the OS keychain. |
-| Receipt photos | Read on-device (Apple Vision / ML Kit), deleted after reading, never uploaded |
-| Exchange rates | Public USD rates downloaded from the free [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) (jsDelivr, Cloudflare fallback). No user data is sent. |
+| Receipt photos | Read on-device (Apple Vision on iPhone, ML Kit with the model bundled in the app on Android), deleted after reading, never uploaded |
+| Exchange rates | The app ships with a built-in snapshot (`src/data/fallback-rates.json`), so conversion works with no internet; it can refresh from the free [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) (jsDelivr, Cloudflare fallback) when online, and you can set your own rate per currency. No user data is sent. |
 | Analytics / ads / app server | None |
 
 Two phones on the same Google account are merged record-by-record (newest edit wins, deletions are tombstones), so nothing is overwritten wholesale.
+
+## Works without internet
+
+Everything runs on the phone. Nothing in the app needs a connection:
+
+| | Offline |
+|---|---|
+| Recording, dashboard, budgets, goals, year grid, salary split, subscriptions, split bills | ✅ all data is on the device |
+| Receipt scanning | ✅ Apple Vision (iPhone) / ML Kit with the model **bundled in the app** (Android) — it adds a few MB to the APK but never downloads anything |
+| Currency conversion | ✅ built-in rates, newer downloaded ones when available, and your own per-currency rates (**More → Exchange rates**) |
+| Recurring entries and subscription charges | ✅ recorded when you open the app on or after the date |
+| Google Drive sync (optional) | ⏳ waits quietly: the phone shows "offline", keeps everything locally, and syncs by itself (retrying after 1, 2, 4 … 15 minutes, and whenever you open the app) once there is a connection |
+
+Only two things use the internet, and both are optional: refreshing exchange rates and Google Drive sync.
+
+**Before a release build**, refresh the rates that ship inside the app:
+
+```bash
+node scripts/update-rates.mjs     # rewrites src/data/fallback-rates.json with today's rates
+```
+
+For installing on a phone use a standalone build (`--profile preview`), which carries its own code. The `development` profile loads its code from your computer, so it needs a network connection to that computer.
 
 ## Run it
 

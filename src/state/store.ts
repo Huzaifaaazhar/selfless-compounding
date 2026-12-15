@@ -15,7 +15,9 @@ import { materializeRecurring } from '@/lib/ledger';
 import { isAppData, mergeData, normalizeData } from '@/lib/merge';
 import type { AllocationPlan, AppData, CollectionItem, CollectionName, ID, RatesSnapshot, Settings } from '@/lib/types';
 import * as drive from '@/services/drive';
-import { getRates } from '@/services/rates';
+import { bundledRates, fetchRates, loadCachedRates, loadLocalRates, MAX_AGE_MS } from '@/services/rates';
+import { isOfflineError, retryDelayMs } from '@/lib/net';
+import { newerSnapshot } from '@/lib/rates';
 import { readText, writeText } from '@/services/storage';
 import { syncWithDrive } from '@/services/sync';
 
@@ -23,7 +25,9 @@ const DATA_FILE = 'data.json';
 const SYNC_META_FILE = 'sync.json';
 const SYNC_DELAY_MS = 4000;
 
-export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error' | 'needs-passphrase';
+export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error' | 'needs-passphrase' | 'offline';
+
+export type RatesStatus = 'idle' | 'refreshing' | 'ok' | 'offline' | 'error';
 
 export interface SyncState {
   user: drive.DriveUser | null;
@@ -36,6 +40,7 @@ interface Store {
   ready: boolean;
   data: AppData;
   rates: RatesSnapshot | null;
+  ratesStatus: RatesStatus;
   sync: SyncState;
 
   init: () => Promise<void>;
@@ -45,7 +50,8 @@ interface Store {
   /** Change the salary split (buckets, rounding, base). Creates it if it doesn't exist yet. */
   setAllocation: (patch: Partial<Omit<AllocationPlan, 'updatedAt'>>) => void;
   replaceData: (data: AppData) => void;
-  refreshRates: (force?: boolean) => Promise<void>;
+  /** Download fresh rates if the saved ones are old (or `force`). Never needed for the app to work. */
+  refreshRates: (force?: boolean) => Promise<{ ok: boolean; offline: boolean }>;
   connectDrive: () => Promise<boolean>;
   disconnectDrive: (revoke?: boolean) => Promise<void>;
   syncNow: (opts?: { forceUpload?: boolean; passphrase?: string | null }) => Promise<void>;
@@ -66,6 +72,8 @@ function detectCurrency(): string {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let syncing: Promise<void> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let offlineAttempts = 0;
 
 export const useStore = create<Store>((set, get) => {
   const persist = (data: AppData) => {
@@ -107,7 +115,9 @@ export const useStore = create<Store>((set, get) => {
     ready: false,
     // Placeholder until init() loads from disk.
     data: createInitialData('PKR', 'pending', 0),
-    rates: null,
+    // The rates built into the app are there from the very first frame.
+    rates: bundledRates(),
+    ratesStatus: 'idle',
     sync: { user: null, status: 'off', lastSyncAt: null, error: null },
 
     async init() {
@@ -127,7 +137,8 @@ export const useStore = create<Store>((set, get) => {
         data = createInitialData(detectCurrency(), newId(), 0);
       }
       data = ensureDefaultCategories(runRecurring(data));
-      set({ data, ready: true });
+      const rates = await loadLocalRates().catch(() => bundledRates());
+      set({ data, rates, ready: true });
       persist(data);
 
       try {
@@ -198,8 +209,22 @@ export const useStore = create<Store>((set, get) => {
     },
 
     async refreshRates(force = false) {
-      const rates = await getRates(force);
-      if (rates) set({ rates });
+      try {
+        const cached = await loadCachedRates();
+        if (!force && cached && Date.now() - cached.fetchedAt < MAX_AGE_MS) {
+          set({ ratesStatus: 'ok' });
+          return { ok: true, offline: false };
+        }
+        set({ ratesStatus: 'refreshing' });
+        const fresh = await fetchRates();
+        set({ rates: newerSnapshot(fresh, get().rates), ratesStatus: 'ok' });
+        return { ok: true, offline: false };
+      } catch (e) {
+        // No internet is normal: keep using the saved or built-in rates.
+        const offline = isOfflineError(e);
+        set({ ratesStatus: offline ? 'offline' : 'error' });
+        return { ok: false, offline };
+      }
     },
 
     async connectDrive() {
@@ -211,12 +236,20 @@ export const useStore = create<Store>((set, get) => {
         await get().syncNow();
         return true;
       } catch (e) {
-        set((s) => ({ sync: { ...s.sync, status: 'error', error: e instanceof Error ? e.message : String(e) } }));
+        const offline = isOfflineError(e);
+        set((s) => ({
+          sync: {
+            ...s.sync,
+            status: offline ? 'off' : 'error',
+            error: offline ? 'You need internet to connect Google Drive the first time. Everything else works offline.' : e instanceof Error ? e.message : String(e),
+          },
+        }));
         return false;
       }
     },
 
     async disconnectDrive(revoke = false) {
+      if (retryTimer) clearTimeout(retryTimer);
       await drive.signOut(revoke).catch(() => {});
       set({ sync: { user: null, status: 'off', lastSyncAt: null, error: null } });
     },
@@ -225,6 +258,7 @@ export const useStore = create<Store>((set, get) => {
       if (!get().sync.user) return;
       if (syncing) return syncing;
       if (syncTimer) clearTimeout(syncTimer);
+      if (retryTimer) clearTimeout(retryTimer);
       set((s) => ({ sync: { ...s.sync, status: 'syncing', error: null } }));
       syncing = (async () => {
         try {
@@ -240,11 +274,21 @@ export const useStore = create<Store>((set, get) => {
           }
           const lastSyncAt = Date.now();
           await writeText(SYNC_META_FILE, JSON.stringify({ lastSyncAt })).catch(() => {});
+          offlineAttempts = 0;
           set((s) => ({ sync: { ...s.sync, status: 'idle', lastSyncAt, error: null } }));
           if (after !== before) scheduleSync();
         } catch (e) {
           if (e instanceof PassphraseRequiredError || e instanceof WrongPassphraseError) {
             set((s) => ({ sync: { ...s.sync, status: 'needs-passphrase', error: e.message } }));
+          } else if (isOfflineError(e)) {
+            // Not an error: the data is safe on the phone and goes to Drive once there is a connection.
+            set((s) => ({ sync: { ...s.sync, status: 'offline', error: null } }));
+            retryTimer = setTimeout(() => {
+              get()
+                .syncNow()
+                .catch(() => {});
+            }, retryDelayMs(offlineAttempts++));
+            return;
           } else {
             set((s) => ({ sync: { ...s.sync, status: 'error', error: e instanceof Error ? e.message : String(e) } }));
           }

@@ -18,8 +18,8 @@ android {
 }
 
 dependencies {
-  // Latin-script text recognition served by Google Play Services: the model is
-  // downloaded once to the device (see AndroidManifest meta-data) and all
-  // recognition runs on-device. Nothing is uploaded.
-  implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+  // Latin-script text recognition with the model *bundled in the app* (a few MB), so
+  // scanning works with no internet at all, even right after installing. Nothing
+  // is downloaded and nothing is uploaded.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

@@ -101,6 +101,11 @@ export default function SyncScreen() {
             Syncing…
           </T>
         ) : null}
+        {sync.status === 'offline' ? (
+          <T v="small" muted>
+            You’re offline. Everything is safe on this phone and will go to Google Drive by itself once you have a connection.
+          </T>
+        ) : null}
         {sync.error && sync.status !== 'needs-passphrase' ? (
           <T v="small" color={c.danger}>
             {sync.error}
