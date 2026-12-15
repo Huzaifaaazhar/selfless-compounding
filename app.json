@@ -49,7 +49,8 @@
           "photosPermission": "Allow $(PRODUCT_NAME) to open receipt photos you choose. Photos are read on your phone and never uploaded.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
