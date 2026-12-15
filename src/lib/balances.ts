@@ -124,3 +124,9 @@ export function pairwiseWithMe(splits: SplitExpense[], settlements: Settlement[]
   }
   return result;
 }
+
+/** True when nobody owes anybody anything, in any currency. */
+export function allSettled(balances: NetBalances): boolean {
+  for (const people of balances.values()) for (const v of people.values()) if (v !== 0) return false;
+  return true;
+}

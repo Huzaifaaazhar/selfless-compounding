@@ -1,5 +1,6 @@
 import { useColorScheme } from 'react-native';
 import { useStore } from '@/state/store';
+import { elevationFor } from '@/lib/motion';
 
 export interface Palette {
   bg: string;
@@ -92,3 +93,18 @@ export const font = {
   displayHeavy: 'BricolageGrotesque_800ExtraBold',
   displayMedium: 'BricolageGrotesque_600SemiBold',
 } as const;
+
+/**
+ * Solid drawing: one light for the whole app (above, a touch to the left), so
+ * every raised surface casts its shadow the same way. Spread into a style.
+ */
+export function elevation(level: 1 | 2 | 3 | 4, dark: boolean) {
+  const e = elevationFor(level, dark);
+  return {
+    shadowColor: '#0F1430',
+    shadowOpacity: e.opacity,
+    shadowRadius: e.radius,
+    shadowOffset: { width: e.offsetX, height: e.offsetY },
+    elevation: e.elevation,
+  } as const;
+}

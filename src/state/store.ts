@@ -47,6 +47,12 @@ interface Store {
 
   init: () => Promise<void>;
   pulse: (ids: string | string[]) => void;
+  /** A high point worth celebrating (peak–end rule); shown by <Celebration/>. */
+  celebration: { kind: string; at: number } | null;
+  celebrate: (kind: string) => void;
+  /** The closing line after an action (peak–end rule); shown by <Toast/>. */
+  toast: { text: string; at: number } | null;
+  say: (text: string) => void;
   upsert: <C extends CollectionName>(collection: C, item: Omit<CollectionItem<C>, 'createdAt' | 'updatedAt'> & Partial<Pick<CollectionItem<C>, 'createdAt'>>) => void;
   remove: (collection: CollectionName, id: ID) => void;
   updateSettings: (patch: Partial<Omit<Settings, 'updatedAt'>>) => void;
@@ -122,7 +128,16 @@ export const useStore = create<Store>((set, get) => {
     rates: bundledRates(),
     ratesStatus: 'idle',
     pulses: {},
+    celebration: null,
+    toast: null,
     sync: { user: null, status: 'off', lastSyncAt: null, error: null },
+
+    celebrate(kind) {
+      set({ celebration: { kind, at: Date.now() } });
+    },
+    say(text) {
+      set({ toast: { text, at: Date.now() } });
+    },
 
     pulse(ids) {
       const now = Date.now();

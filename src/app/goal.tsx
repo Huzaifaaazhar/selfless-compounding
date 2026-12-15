@@ -8,12 +8,34 @@ import { PRIORITY_LABEL } from '@/lib/yearplan';
 import { useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
-import { confirmed } from '@/ui/motion';
+import { confirmed, celebrate } from '@/ui/motion';
+import { goalReached } from '@/lib/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
 
-const ICONS = ['flag-checkered', 'airplane', 'glass-cocktail', 'laptop', 'cellphone', 'ring', 'mosque', 'car', 'motorbike', 'home', 'school', 'gift', 'camera', 'medical-bag', 'baby-carriage', 'dumbbell', 'palm-tree', 'music', 'shield-check', 'cash-multiple'];
+const ICONS = [
+  'flag-checkered',
+  'airplane',
+  'glass-cocktail',
+  'laptop',
+  'cellphone',
+  'ring',
+  'mosque',
+  'car',
+  'motorbike',
+  'home',
+  'school',
+  'gift',
+  'camera',
+  'medical-bag',
+  'baby-carriage',
+  'dumbbell',
+  'palm-tree',
+  'music',
+  'shield-check',
+  'cash-multiple',
+];
 
 export default function GoalScreen() {
   const { c } = useTheme();
@@ -47,8 +69,24 @@ export default function GoalScreen() {
     const s = (parseAmount(saved) ?? 0) + (parseAmount(add) ?? 0);
     if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return setError('Use YYYY-MM-DD for the date.');
     const rid = existing?.id ?? newId();
-    upsert('goals', { id: rid, name: name.trim(), target: t, saved: s, monthly: parseAmount(monthly) || undefined, currency, deadline: deadline || undefined, color, year, icon, priority });
+    upsert('goals', {
+      id: rid,
+      name: name.trim(),
+      target: t,
+      saved: s,
+      monthly: parseAmount(monthly) || undefined,
+      currency,
+      deadline: deadline || undefined,
+      color,
+      year,
+      icon,
+      priority,
+    });
     confirmed([`goal:${rid}`]);
+    // Peak: the save that takes a goal to its target is the high point of the whole plan.
+    if (goalReached({ saved: existing?.saved ?? 0, target: existing?.target ?? t }, { saved: s, target: t }))
+      celebrate('goal-reached', `${name.trim()} is fully funded. Well done.`);
+    else useStore.getState().say('Goal saved.');
     router.back();
   };
 
@@ -80,7 +118,14 @@ export default function GoalScreen() {
         </T>
       </Row>
       <Field label="Goal" error={error}>
-        <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Trip to the north, Friends' party, New laptop, Umrah" />
+        <Input
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setError(null);
+          }}
+          placeholder="e.g. Trip to the north, Friends' party, New laptop, Umrah"
+        />
       </Field>
       <AmountField label={`Money needed in ${year}`} value={target} onChange={setTarget} currency={currency} />
       <CurrencyField value={currency} onChange={setCurrency} />
@@ -104,9 +149,15 @@ export default function GoalScreen() {
         value={monthly}
         onChange={setMonthly}
         currency={currency}
-        hint={needed ? `To have it all by December ${year} you would put aside ${formatMoney(needed, currency)} a month.` : 'What you plan to put toward it each month. The year plan shows where that gets you.'}
+        hint={
+          needed
+            ? `To have it all by December ${year} you would put aside ${formatMoney(needed, currency)} a month.`
+            : 'What you plan to put toward it each month. The year plan shows where that gets you.'
+        }
       />
-      {needed ? <Button title={`Use ${formatMoney(needed, currency)} a month`} kind="secondary" small onPress={() => setMonthly(String(needed))} style={{ alignSelf: 'flex-start' }} /> : null}
+      {needed ? (
+        <Button title={`Use ${formatMoney(needed, currency)} a month`} kind="secondary" small onPress={() => setMonthly(String(needed))} style={{ alignSelf: 'flex-start' }} />
+      ) : null}
       {existing ? <AmountField label="Add to savings now" value={add} onChange={setAdd} currency={currency} hint="Added to 'saved so far' when you save." /> : null}
       <Field label="Exact date (optional)" hint="YYYY-MM-DD — otherwise the end of the chosen year.">
         <Input value={deadline} onChangeText={setDeadline} placeholder={`${year}-06-30`} keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'} />

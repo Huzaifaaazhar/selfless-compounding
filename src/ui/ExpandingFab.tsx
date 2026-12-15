@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useAnimatedValue } from './anim';
-import { Animated, BackHandler, Easing, View } from 'react-native';
-import { DURATION } from '@/lib/motion';
+import { Animated, BackHandler, View } from 'react-native';
+import { ANTICIPATE_SCALE, DURATION, SPRING, arcSamples, durationFor } from '@/lib/motion';
 import { IconBubble, T } from './components';
 import * as feedback from './haptics';
 import { useChrome, useDockBottom } from './chrome';
-import { MorphIcon, Press, Scrim, useReduceMotion } from './motion';
-import { space, useTheme } from './theme';
+import { MorphIcon, Press, Scrim, ease, useReduceMotion } from './motion';
+import { elevation, space, useTheme } from './theme';
 
 export interface FabAction {
   id: string;
@@ -39,11 +39,12 @@ export function ExpandingFab({
   /** Keep it a plain round button (the search bar shares its row). */
   iconOnly?: boolean;
 }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const reduce = useReduceMotion();
   const [open, setOpen] = useState(false);
   const p = useAnimatedValue(0);
   const away = useAnimatedValue(0);
+  const dip = useAnimatedValue(1);
   useEffect(() => {
     Animated.timing(away, { toValue: hidden && !open ? 1 : 0, duration: reduce ? 0 : DURATION.fast, useNativeDriver: false }).start();
   }, [hidden, open, reduce, away]);
@@ -51,8 +52,23 @@ export function ExpandingFab({
   const openH = FACE + menuH;
 
   useEffect(() => {
-    Animated.timing(p, { toValue: open ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [open, reduce, p]);
+    if (reduce) {
+      p.setValue(open ? 1 : 0);
+      return;
+    }
+    if (open) {
+      // Anticipation: the button presses in for a beat before it launches, then springs back to size.
+      Animated.sequence([
+        Animated.timing(dip, { toValue: ANTICIPATE_SCALE, duration: 70, easing: ease.out, useNativeDriver: false }),
+        Animated.spring(dip, { toValue: 1, ...SPRING.follow, useNativeDriver: false }),
+      ]).start();
+      // Follow through: the menu grows a hair past its size and settles. Interruptible: starts from wherever it is.
+      Animated.sequence([Animated.delay(50), Animated.spring(p, { toValue: 1, ...SPRING.settle, useNativeDriver: false })]).start();
+    } else {
+      // Timing: a closing menu leaves quickly, faster the less is open. Accelerating out.
+      Animated.timing(p, { toValue: 0, duration: durationFor(120, { min: DURATION.fast, max: DURATION.base }), easing: ease.in, useNativeDriver: false }).start();
+    }
+  }, [open, reduce, p, dip]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,19 +89,19 @@ export function ExpandingFab({
   const small = compact || !!iconOnly;
   const sh = useAnimatedValue(small ? 1 : 0);
   useEffect(() => {
-    Animated.timing(sh, { toValue: small ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(sh, { toValue: small ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: ease.inOut, useNativeDriver: false }).start();
   }, [small, reduce, sh]);
   const baseW = sh.interpolate({ inputRange: [0, 1], outputRange: [CLOSED_W, FACE] });
   const growW = baseW.interpolate({ inputRange: [FACE, CLOSED_W], outputRange: [MENU_W - FACE, MENU_W - CLOSED_W] });
   const width = Animated.add(baseW, Animated.multiply(p, growW));
   const height = p.interpolate({ inputRange: [0, 1], outputRange: [FACE, openH] });
-  const corner = p.interpolate({ inputRange: [0, 1], outputRange: [FACE / 2, 24] });
+  const corner = p.interpolate({ inputRange: [0, 1], outputRange: [FACE / 2, 24], extrapolate: 'clamp' });
   const shape = {
     width,
     height,
     borderRadius: corner,
     opacity: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-    transform: [{ scale: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }) }],
+    transform: [{ scale: Animated.multiply(away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }), dip) }],
   };
   const shown = [...actions].reverse(); // first action sits at the bottom, nearest the thumb
 
@@ -98,12 +114,8 @@ export function ExpandingFab({
             position: 'absolute',
             right: space.lg,
             bottom: dock,
-            backgroundColor: p.interpolate({ inputRange: [0, 1], outputRange: [c.accent, c.surface] }),
-            elevation: 6,
-            shadowColor: '#000',
-            shadowOpacity: 0.22,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 4 },
+            backgroundColor: p.interpolate({ inputRange: [0, 1], outputRange: [c.accent, c.surface], extrapolate: 'clamp' }),
+            ...elevation(3, dark),
           },
           shape,
         ]}
@@ -119,8 +131,20 @@ export function ExpandingFab({
               // Items appear one after another, nearest the button first.
               const start = 0.25 + (actions.length - 1 - i) * 0.1;
               const stage = p.interpolate({ inputRange: [start, Math.min(1, start + 0.4)], outputRange: [0, 1], extrapolate: 'clamp' });
+              // Arcs: each item swings in from the button's corner along a curve, not a straight line.
+              const path = arcSamples({ x: 44, y: 30 }, { x: 0, y: 0 }, -12, 5);
+              const at = path.map((q) => q.t);
               return (
-                <Animated.View key={a.id} style={{ opacity: stage, transform: [{ translateY: stage.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+                <Animated.View
+                  key={a.id}
+                  style={{
+                    opacity: stage,
+                    transform: [
+                      { translateX: stage.interpolate({ inputRange: at, outputRange: path.map((q) => q.x) }) },
+                      { translateY: stage.interpolate({ inputRange: at, outputRange: path.map((q) => q.y) }) },
+                    ],
+                  }}
+                >
                   <Press
                     accessibilityRole="button"
                     accessibilityLabel={a.label}

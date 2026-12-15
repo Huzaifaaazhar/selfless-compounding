@@ -2,7 +2,6 @@ import { router, type Tabs } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ComponentProps, type ElementRef, type ReactNode } from 'react';
 import {
   Animated,
-  Easing,
   Keyboard,
   PanResponder,
   Platform,
@@ -17,11 +16,11 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DURATION, swipeDecision } from '@/lib/motion';
+import { DURATION, SPRING, durationFor, squashStretch, staggerDelay, swipeDecision } from '@/lib/motion';
 import { useAnimatedValue } from './anim';
 import * as feedback from './haptics';
-import { MorphIcon, Press, useSwipeNav, useReduceMotion } from './motion';
-import { font, radius, space, useTheme } from './theme';
+import { MorphIcon, Press, ease, useSwipeNav, useReduceMotion } from './motion';
+import { elevation, font, radius, space, useTheme } from './theme';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -142,7 +141,7 @@ function TabCell({
   useEffect(() => {
     if (focused && !was.current && !reduce) {
       pop.setValue(0.6);
-      Animated.spring(pop, { toValue: 1, friction: 4, tension: 200, useNativeDriver: NATIVE }).start();
+      Animated.spring(pop, { toValue: 1, ...SPRING.follow, useNativeDriver: NATIVE }).start();
     }
     was.current = focused;
   }, [focused, reduce, pop]);
@@ -183,10 +182,11 @@ export function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps)
   const away = useAnimatedValue(0);
 
   useEffect(() => {
-    Animated.timing(shrink, { toValue: compact ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(shrink, { toValue: compact ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: ease.inOut, useNativeDriver: false }).start();
   }, [compact, reduce, shrink]);
   useEffect(() => {
-    Animated.spring(idx, { toValue: state.index, friction: 8, tension: 150, useNativeDriver: false }).start();
+    // Follow through: the capsule overshoots its tab a touch and settles back. Starting from where it is makes it interruptible.
+    Animated.spring(idx, { toValue: state.index, ...SPRING.follow, useNativeDriver: false }).start();
   }, [state.index, idx]);
   useEffect(() => {
     Animated.timing(away, { toValue: keyboard ? 1 : 0, duration: reduce ? 0 : DURATION.fast, useNativeDriver: false }).start();
@@ -197,6 +197,13 @@ export function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps)
   const cellW = shrink.interpolate({ inputRange: [0, 1], outputRange: [(fullW - 12) / n, (smallW - 12) / n] });
   const capsuleH = shrink.interpolate({ inputRange: [0, 1], outputRange: [PILL_H - 12, 40] });
   const capsuleX = Animated.multiply(cellW, idx);
+  // Squash and stretch: halfway between two tabs the capsule is at its longest and thinnest, back to normal on each tab.
+  const stops = Array.from({ length: n * 2 - 1 }, (_, i) => i / 2);
+  const mid = squashStretch(0.28);
+  const stretchX = idx.interpolate({ inputRange: stops, outputRange: stops.map((v) => (v % 1 === 0 ? 1 : mid.x)), extrapolate: 'clamp' });
+  const stretchY = idx.interpolate({ inputRange: stops, outputRange: stops.map((v) => (v % 1 === 0 ? 1 : mid.y)), extrapolate: 'clamp' });
+  // Arcs: it lifts a little in transit rather than sliding along a ruler.
+  const lift = idx.interpolate({ inputRange: stops, outputRange: stops.map((v) => (v % 1 === 0 ? 0 : -5)), extrapolate: 'clamp' });
   const bg = dark ? c.surfaceAlt : c.text;
   const inactive = dark ? c.textMuted : 'rgba(255,255,255,0.62)';
 
@@ -211,11 +218,7 @@ export function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps)
           padding: 6,
           opacity: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
           transform: [{ translateY: away.interpolate({ inputRange: [0, 1], outputRange: [0, PILL_H + 40] }) }],
-          shadowColor: '#0F1430',
-          shadowOpacity: dark ? 0.5 : 0.28,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 10,
+          ...elevation(4, dark),
         }}
         pointerEvents={keyboard ? 'none' : 'auto'}
       >
@@ -228,7 +231,7 @@ export function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps)
             width: cellW,
             borderRadius: radius.pill,
             backgroundColor: c.accent,
-            transform: [{ translateX: capsuleX }],
+            transform: [{ translateX: capsuleX }, { translateY: lift }, { scaleX: stretchX }, { scaleY: stretchY }],
           }}
         />
         <View style={{ flex: 1, flexDirection: 'row' }}>
@@ -401,16 +404,24 @@ export function useSwipeBack(enabled: boolean) {
     on.current = enabled;
   });
   const pan = useMemo(() => {
-    const reset = () => Animated.spring(x, { toValue: 0, friction: 8, tension: 140, useNativeDriver: NATIVE }).start();
+    const reset = () => Animated.spring(x, { toValue: 0, ...SPRING.settle, useNativeDriver: NATIVE }).start();
     // The handlers read the ref only inside touch events, never while rendering.
     // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => on.current && g.dx > 18 && g.dx > Math.abs(g.dy) * 2.2,
+      // Interruptible: grabbing the screen while it is still sliding back takes over from where it is.
+      onPanResponderGrant: () => x.stopAnimation(),
       onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
       onPanResponderRelease: (_, g) => {
         if (swipeDecision(g.dx, g.vx, { canPrev: true, canNext: false }) === 'prev' || g.dx > width * 0.33) {
           feedback.tap();
-          Animated.timing(x, { toValue: width, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(() => {
+          // Timing: the less is left to travel, the faster it finishes.
+          Animated.timing(x, {
+            toValue: width,
+            duration: durationFor(width - g.dx, { min: DURATION.instant + 60, max: DURATION.base }),
+            easing: ease.out,
+            useNativeDriver: NATIVE,
+          }).start(() => {
             if (router.canGoBack()) router.back();
             else reset();
           });
@@ -427,12 +438,29 @@ export function useSwipeBack(enabled: boolean) {
 /* ------------------------------------------------------------------ */
 
 const drawerProgress = new Animated.Value(0);
+let drawerValue = 0;
+drawerProgress.addListener(({ value }) => {
+  drawerValue = value;
+});
 let drawerIsOpen = false;
 const drawerSubs = new Set<() => void>();
 function animateDrawer(open: boolean) {
   drawerIsOpen = open;
   drawerSubs.forEach((f) => f());
-  Animated.timing(drawerProgress, { toValue: open ? 1 : 0, duration: DURATION.slow, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  const to = open ? 1 : 0;
+  // Interruptible: both start from wherever the drawer is now (mid-drag, mid-flight) and never jump.
+  if (open) {
+    // Follow through: it swings a little past its resting place and settles.
+    Animated.spring(drawerProgress, { toValue: 1, ...SPRING.heavy, useNativeDriver: false }).start();
+  } else {
+    // Timing: a drawer that is nearly closed needs less time than one fully open. Slow in, slow out.
+    Animated.timing(drawerProgress, {
+      toValue: to,
+      duration: durationFor(Math.abs(drawerValue - to) * 320, { min: DURATION.fast, max: DURATION.slow }),
+      easing: ease.inOut,
+      useNativeDriver: false,
+    }).start();
+  }
 }
 export const openDrawer = () => {
   feedback.soft();
@@ -483,6 +511,7 @@ export function PushDrawer({ children, items, footer }: { children: ReactNode; i
         const horizontal = Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 2;
         return openRef.current ? horizontal && g.dx < 0 : horizontal && g.dx > 0 && startX.current < 26;
       },
+      onPanResponderGrant: () => drawerProgress.stopAnimation(),
       onPanResponderMove: (_, g) => {
         const base = openRef.current ? 1 : 0;
         drawerProgress.setValue(Math.min(1, Math.max(0, base + g.dx / panelW)));
@@ -513,28 +542,37 @@ export function PushDrawer({ children, items, footer }: { children: ReactNode; i
       >
         <Text style={{ color: soft, fontFamily: font.displayMedium, fontSize: 14, paddingHorizontal: space.xl }}>Compounding</Text>
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.lg, paddingBottom: space.xl }} showsVerticalScrollIndicator={false}>
-          {items.map((it) => (
-            <Press
-              key={it.href}
-              accessibilityRole="button"
-              onPress={() => {
-                closeDrawer();
-                setTimeout(() => router.push(it.href as never), 140);
-              }}
-              scaleTo={0.97}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md, borderRadius: radius.lg }}
-            >
-              <MorphIcon name={it.icon} size={22} color={soft} />
-              <Text style={{ color: ink, fontFamily: font.display, fontSize: 21, letterSpacing: -0.4 }}>{it.label}</Text>
-            </Press>
-          ))}
+          {items.map((it, i) => {
+            // Staggering: items slide out from the edge one after another as the drawer opens.
+            const from = 0.25 + (staggerDelay(i, items.length, 30) / 150) * 0.4;
+            const stage = drawerProgress.interpolate({ inputRange: [from, Math.min(1, from + 0.35)], outputRange: [0, 1], extrapolate: 'clamp' });
+            return (
+              <Animated.View key={it.href} style={{ opacity: stage, transform: [{ translateX: stage.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) }] }}>
+                <Press
+                  accessibilityRole="button"
+                  onPress={() => {
+                    closeDrawer();
+                    setTimeout(() => router.push(it.href as never), 140);
+                  }}
+                  scaleTo={0.97}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md, borderRadius: radius.lg }}
+                >
+                  <MorphIcon name={it.icon} size={22} color={soft} />
+                  <Text style={{ color: ink, fontFamily: font.display, fontSize: 21, letterSpacing: -0.4 }}>{it.label}</Text>
+                </Press>
+              </Animated.View>
+            );
+          })}
           {footer}
         </ScrollView>
       </View>
 
-      <Animated.View {...pan.panHandlers} style={{ flex: 1, backgroundColor: c.bg, overflow: 'hidden', borderRadius: corner, transform: [{ translateX }, { scale }] }}>
-        {children}
-        {open ? <Pressable accessibilityLabel="Close menu" onPress={closeDrawer} style={StyleSheet.absoluteFill} /> : null}
+      {/* Solid drawing: the screen is a real sheet lying above the menu, so it casts a shadow onto it. */}
+      <Animated.View {...pan.panHandlers} style={{ flex: 1, backgroundColor: c.bg, borderRadius: corner, transform: [{ translateX }, { scale }], ...elevation(4, dark) }}>
+        <Animated.View style={{ flex: 1, overflow: 'hidden', borderRadius: corner }}>
+          {children}
+          {open ? <Pressable accessibilityLabel="Close menu" onPress={closeDrawer} style={StyleSheet.absoluteFill} /> : null}
+        </Animated.View>
       </Animated.View>
     </View>
   );
@@ -564,11 +602,7 @@ export function BottomSearch({ value, onChangeText, placeholder, rightInset = 0 
           gap: space.sm,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: c.border,
-          shadowColor: '#0F1430',
-          shadowOpacity: dark ? 0.4 : 0.12,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 6,
+          ...elevation(3, dark),
         }}
       >
         <MorphIcon name={value ? 'magnify-close' : 'magnify'} size={22} color={c.textMuted} />

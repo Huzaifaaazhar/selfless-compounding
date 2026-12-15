@@ -1,7 +1,8 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { font, radius, space, useTheme } from './theme';
+import { useCountUp } from './motion';
+import { elevation, font, radius, space, useTheme } from './theme';
 
 /**
  * Guilloche: the interlaced rosette lines printed on banknotes. A family of closed curves whose
@@ -38,23 +39,26 @@ export const Banknote = memo(function Banknote({ children }: { children: ReactNo
   const paper = dark ? '#2A3DD0' : '#2236C4';
   const line = 'rgba(255,255,255,0.13)';
   return (
-    <View style={{ backgroundColor: paper, borderRadius: radius.note, overflow: 'hidden' }}>
-      <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 340 220" preserveAspectRatio="xMaxYMid slice" style={StyleSheet.absoluteFill}>
-        {ROSETTE_BIG.map((d, i) => (
-          <Path key={`b${i}`} d={d} stroke={line} strokeWidth={0.8} fill="none" transform="translate(150 -10)" />
-        ))}
-        {ROSETTE_SMALL.map((d, i) => (
-          <Path key={`s${i}`} d={d} stroke={line} strokeWidth={0.7} fill="none" />
-        ))}
-      </Svg>
-      {/* The border, like the printed frame on a note. */}
-      <View
-        pointerEvents="none"
-        style={{ position: 'absolute', top: 7, left: 7, right: 7, bottom: 7, borderRadius: radius.note - 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }}
-      />
-      {/* The security thread. */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: '77%', width: 3, backgroundColor: 'rgba(245,184,0,0.9)' }} />
-      <View style={{ padding: space.xl, paddingVertical: space.xl, gap: space.xs }}>{children}</View>
+    // Solid drawing: the note is a physical object lying on the page. It casts the app's one shadow, and catches light on its top edge.
+    <View style={{ borderRadius: radius.note, ...elevation(2, dark) }}>
+      <View style={{ backgroundColor: paper, borderRadius: radius.note, overflow: 'hidden', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)' }}>
+        <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 340 220" preserveAspectRatio="xMaxYMid slice" style={StyleSheet.absoluteFill}>
+          {ROSETTE_BIG.map((d, i) => (
+            <Path key={`b${i}`} d={d} stroke={line} strokeWidth={0.8} fill="none" transform="translate(150 -10)" />
+          ))}
+          {ROSETTE_SMALL.map((d, i) => (
+            <Path key={`s${i}`} d={d} stroke={line} strokeWidth={0.7} fill="none" />
+          ))}
+        </Svg>
+        {/* The border, like the printed frame on a note. */}
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 7, left: 7, right: 7, bottom: 7, borderRadius: radius.note - 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }}
+        />
+        {/* The security thread. */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: '77%', width: 3, backgroundColor: 'rgba(245,184,0,0.9)' }} />
+        <View style={{ padding: space.xl, paddingVertical: space.xl, gap: space.xs }}>{children}</View>
+      </View>
     </View>
   );
 });
@@ -64,9 +68,11 @@ export function NoteLabel({ children }: { children: ReactNode }) {
 }
 
 /** The whole part is large; cents are small, so a long balance still fits. */
-export function NoteAmount({ children }: { children: string }) {
-  const m = /^(.*\d)(\.\d{1,3})(.*)$/.exec(children);
-  const whole = m ? m[1] + m[3] : children;
+export function NoteAmount({ value, format }: { value: number; format: (n: number) => string }) {
+  // Secondary action: the figure rolls to its new value while the note pulses.
+  const text = format(useCountUp(value));
+  const m = /^(.*\d)(\.\d{1,3})(.*)$/.exec(text);
+  const whole = m ? m[1] + m[3] : text;
   const cents = m ? m[2] : '';
   return (
     <Text numberOfLines={1} style={{ color: '#FFFFFF', fontFamily: font.displayHeavy, fontSize: 40, lineHeight: 46, letterSpacing: -1.5 }}>

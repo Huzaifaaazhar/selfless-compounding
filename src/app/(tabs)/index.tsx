@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { Animated, RefreshControl, ScrollView, View } from 'react-native';
 import { addMonths, currentMonth, friendlyDate, monthLabel } from '@/lib/dates';
 import { personalTips, tipOfTheDay, topCategories } from '@/lib/insights';
-import { dueText, presetIcon, upcomingCharges } from '@/lib/subscriptions';
+import { pickStandout } from '@/lib/motion';
+import { daysUntil, dueText, presetIcon, upcomingCharges } from '@/lib/subscriptions';
 import { categoryMap, dailySpend, live, monthlyTrend, summarizeMonth, totalInBase } from '@/lib/ledger';
 import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useData, useFriendBalances, useLedger, useRates } from '@/state/derived';
@@ -14,7 +15,7 @@ import { HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHe
 import { Card, Empty, ExpandGroup, Icon, IconBubble, IconButton, ListRow, Money, ProgressBar, Row, SectionHeader, T } from '@/ui/components';
 import { EntryRow } from '@/ui/EntryRow';
 import { ExpandingFab } from '@/ui/ExpandingFab';
-import { Pulse, confirmed } from '@/ui/motion';
+import { Pulse, Stagger, Standout, confirmed } from '@/ui/motion';
 import { useQuickActions } from '@/ui/useQuickActions';
 import { TipCard } from '@/ui/TipCard';
 import { radius, space, useTheme } from '@/ui/theme';
@@ -62,6 +63,8 @@ export default function Home() {
   const catMap = useMemo(() => categoryMap(data), [data]);
   const recent = entries.slice(0, 6);
   const upcoming = useMemo(() => upcomingCharges(data, 10), [data]);
+  // Von Restorff: of everything coming up, only a charge due within three days gets the standout treatment.
+  const soonest = useMemo(() => pickStandout(upcoming.slice(0, 4).map((r) => (daysUntil(r.nextDate) <= 3 ? 1 - Math.max(0, daysUntil(r.nextDate)) / 4 : 0))), [upcoming]);
   const daily = isCurrent ? view.daily.slice(0, new Date().getDate()) : view.daily;
   const general = tipOfTheDay();
   const empty = entries.length === 0;
@@ -114,7 +117,7 @@ export default function Home() {
           <Pulse id="home:balance" radius={radius.note}>
             <Banknote>
               <NoteLabel>Total balance</NoteLabel>
-              <NoteAmount>{formatMoney(view.net.total, base)}</NoteAmount>
+              <NoteAmount value={view.net.total} format={(n) => formatMoney(n, base)} />
               {view.net.missing.length ? (
                 <T v="small" color="rgba(255,255,255,0.8)">
                   Excludes {view.net.missing.join(', ')} (no exchange rate yet)
@@ -186,18 +189,21 @@ export default function Home() {
             <>
               <SectionHeader title="Coming up" action="Subscriptions" onAction={() => router.push('/subscriptions')} />
               <Card style={{ paddingVertical: space.sm }}>
-                {upcoming.slice(0, 4).map((r) => {
+                {upcoming.slice(0, 4).map((r, i, list) => {
                   const cat = catMap.get(r.categoryId ?? '');
                   return (
-                    <ListRow
-                      key={r.id}
-                      icon={presetIcon(r.categoryId) ?? cat?.icon ?? 'repeat'}
-                      iconColor={cat?.color ?? c.textMuted}
-                      title={r.name}
-                      subtitle={`${dueText(r.nextDate)} · ${friendlyDate(r.nextDate)}`}
-                      right={<Money amount={r.amount} currency={r.currency} kind="expense" />}
-                      onPress={() => router.push({ pathname: r.subscription ? '/subscription' : '/recurring-edit', params: { id: r.id } })}
-                    />
+                    <Stagger key={r.id} index={i} count={list.length} seenKey={`home:up:${r.id}`}>
+                      <Standout active={i === soonest} radius={radius.md}>
+                        <ListRow
+                          icon={presetIcon(r.categoryId) ?? cat?.icon ?? 'repeat'}
+                          iconColor={cat?.color ?? c.textMuted}
+                          title={r.name}
+                          subtitle={`${dueText(r.nextDate)} · ${friendlyDate(r.nextDate)}`}
+                          right={<Money amount={r.amount} currency={r.currency} kind="expense" />}
+                          onPress={() => router.push({ pathname: r.subscription ? '/subscription' : '/recurring-edit', params: { id: r.id } })}
+                        />
+                      </Standout>
+                    </Stagger>
                   );
                 })}
               </Card>

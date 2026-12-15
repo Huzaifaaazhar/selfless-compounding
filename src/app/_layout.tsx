@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from '@/state/store';
+import { Celebration, Toast } from '@/ui/motion';
 import { useTheme } from '@/ui/theme';
 
 export default function RootLayout() {
@@ -75,6 +76,9 @@ export default function RootLayout() {
           <Stack.Screen name="subscription" options={{ ...modal, title: 'Subscription' }} />
         </Stack.Protected>
       </Stack>
+      {/* Peak–end rule: the confetti for a high point and the closing line after an action. */}
+      <Celebration />
+      <Toast />
     </SafeAreaProvider>
   );
 }

@@ -6,7 +6,8 @@ import { ME, type ID } from '@/lib/types';
 import { useData, usePeople } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, Row, Screen, SectionHeader, T } from '@/ui/components';
-import { confirmed } from '@/ui/motion';
+import { confirmed, celebrate } from '@/ui/motion';
+import { allSettled, netBalances } from '@/lib/balances';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -21,7 +22,7 @@ export default function SettleScreen() {
   const existing = p.id ? data.settlements.find((s) => s.id === p.id) : undefined;
   const [fromId, setFromId] = useState<ID>(existing?.fromId ?? p.from ?? ME);
   const [toId, setToId] = useState<ID>(existing?.toId ?? p.to ?? list[0]?.id ?? ME);
-  const [amount, setAmount] = useState(existing ? String(existing.amount) : p.amount ?? '');
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : (p.amount ?? ''));
   const [currency, setCurrency] = useState(existing?.currency ?? p.currency ?? data.settings.baseCurrency);
   const [date, setDate] = useState(existing?.date ?? today());
   const [accountId, setAccountId] = useState<ID | undefined>(existing?.accountId ?? data.accounts.find((a) => !a.deleted)?.id);
@@ -36,6 +37,8 @@ export default function SettleScreen() {
     if (!v || v <= 0) return setError('Enter an amount.');
     if (fromId === toId) return setError('Choose two different people.');
     const rid = existing?.id ?? newId();
+    const scope = (existing?.groupId ?? p.groupId) ? { groupId: existing?.groupId ?? p.groupId } : undefined;
+    const owedBefore = !allSettled(netBalances(data.splits, data.settlements, scope));
     upsert('settlements', {
       id: rid,
       fromId,
@@ -48,6 +51,10 @@ export default function SettleScreen() {
       note: note.trim() || undefined,
     });
     confirmed([`settle:${rid}`]);
+    // Peak: the payment that leaves nobody owing anybody.
+    const now = useStore.getState().data;
+    if (owedBefore && allSettled(netBalances(now.splits, now.settlements, scope))) celebrate('debts-cleared', 'All settled up. Nobody owes anybody.');
+    else useStore.getState().say('Payment recorded.');
     router.back();
   };
 

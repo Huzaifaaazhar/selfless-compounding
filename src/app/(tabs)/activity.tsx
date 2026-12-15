@@ -7,6 +7,7 @@ import { useAccounts, useBase, useCategories, useLedger, useRates } from '@/stat
 import { Chip, Empty, ExpandGroup, IconButton, Row, SelectSheet, T } from '@/ui/components';
 import { BottomSearch, HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHeader, useTabSpace } from '@/ui/chrome';
 import { EntryRow } from '@/ui/EntryRow';
+import { Stagger } from '@/ui/motion';
 import { ExpandingFab } from '@/ui/ExpandingFab';
 import { useQuickActions } from '@/ui/useQuickActions';
 import { space, useTheme } from '@/ui/theme';
@@ -143,7 +144,7 @@ export default function Activity() {
                 body={entries.length ? 'Try another month or clear filters.' : 'Tap + to add your first entry.'}
               />
             }
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               if (item.type === 'header') {
                 return (
                   <Row between style={{ paddingTop: space.md, paddingBottom: 4 }}>
@@ -158,7 +159,14 @@ export default function Activity() {
                   </Row>
                 );
               }
-              return <EntryRow e={item.e} />;
+              // Staggering: the first screenful of rows arrives one after another (once per row, so scrolling stays calm).
+              return index < 9 ? (
+                <Stagger index={index} count={9} seenKey={`act:${item.e.id}`}>
+                  <EntryRow e={item.e} />
+                </Stagger>
+              ) : (
+                <EntryRow e={item.e} />
+              );
             }}
           />
         </ExpandGroup>

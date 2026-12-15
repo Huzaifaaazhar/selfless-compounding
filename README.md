@@ -78,6 +78,32 @@ The look and feel follow a short list of rules. Each one lives in one place so i
 
 Motion respects the phone's "reduce motion" setting.
 
+### Animation principles
+
+The second set. The numbers (curves, delays, spring settings, shadow levels) live in `src/lib/motion.ts` and are unit-tested in `src/lib/__tests__/principles.test.ts`; the components that use them are in `src/ui/motion.tsx` unless noted.
+
+| Principle | What it means here | Where |
+|---|---|---|
+| Exaggeration | The success pulse grows about 6%, not the 3% physics would give, because small motion is lost on a phone. | `Pulse`, `exaggerate()` |
+| Origin awareness | Things grow from where you touched. The **+** menu opens from the button, sheets widen out of the tapped spot, the drawer pushes the screen aside from the left edge you dragged. | `origin`, `Sheet`, `ExpandingFab` |
+| Staggering | Lists and menus arrive one after another: the first rows of Activity, Coming up on Home, budgets in Plan, the **+** menu items and the drawer items. The total delay is capped so it stays inside 400 ms. | `Stagger`, `staggerDelay()` |
+| Squash and stretch | The tab capsule stretches long and thin while it travels between tabs and returns to normal on arrival. Buttons flatten when pressed and stretch as they spring back. Volume is kept constant so it looks solid. | `PillTabBar`, `Press`, `squashStretch()` |
+| Rubber banding | Pulling past the end of a list, a sheet or the first/last tab resists and springs back. | `rubberBand()` |
+| Doherty threshold | Under 400 ms for every response. Presses react in 90 ms. | `DOHERTY_MS`, `DURATION` |
+| Anticipation | Before the **+** button launches its menu it presses in for a beat, and every button winds up (sinks) the moment the finger lands. | `ExpandingFab`, `Press` |
+| Fitts's law | Tap targets of at least 44 points, the **+** and the tab pill in the thumb zone. | `MIN_TARGET` |
+| Slow in, slow out | Everything that travels between two places eases in and out; arrivals decelerate, exits accelerate. No linear motion. | `ease`, `EASE` |
+| Hick's law | Few choices at once, and the rest behind "More options". | `MoreOptions` |
+| Follow through | Things overshoot and settle: the tab capsule, the drawer, the toggle knob, the **+** menu, buttons springing back. | `SPRING` |
+| Arcs | Menu items swing in from the **+** button along a curve, the tab capsule lifts as it travels, and confetti flies in arcs. | `arcPoint()`, `arcSamples()` |
+| Von Restorff effect | Only one item in a list is different. The subscription due within 3 days gets a saffron edge and tint, and so does the budget that has used 85% or more. The saffron colour is kept for these, the **+** and the active tab. | `Standout`, `pickStandout()` |
+| Timing | How long a move takes depends on how far it goes: a nearly closed drawer closes faster than a fully open one, a tall block opens slower than a short one. | `durationFor()` |
+| Interruptible motion | Nothing resets. Every animation starts from where it currently is, and dragging stops whatever is moving. Tap the **+** twice quickly, or grab the drawer mid-swing, and it reverses smoothly. | all of `motion.tsx`, `chrome.tsx` |
+| Secondary action | While you save an entry, the balance on Home also rolls to its new figure as the note pulses. | `useCountUp`, `NoteAmount` |
+| Solid drawing | One light for the whole app (above and slightly left). Shadows come in four levels, and everything raised uses them: the pill, the **+**, sheets, search, the banknote and the screen lying above the drawer. | `elevation()` in `ui/theme.ts` |
+| Frequency of use | The category, account and friend you use most come first. | `lib/frequency.ts` |
+| Peak–end rule | The high points get a celebration: a goal reaching its target, every debt settled, every rupee given a job. The end of an ordinary action gets a closing line, such as "Saved. Food is at 62% of its budget." | `Celebration`, `Toast`, `closingLine()` |
+
 ## Look and navigation
 
 The app is built to feel like an app rather than a web page. All of it lives in `src/ui/chrome.tsx` unless noted.

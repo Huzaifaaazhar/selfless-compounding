@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import {
   ActivityIndicator,
   Animated,
-  Easing,
   Modal,
   PanResponder,
   Platform,
@@ -21,11 +20,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DIM_OPACITY, DURATION, MIN_TARGET, rubberBand, shouldDismiss } from '@/lib/motion';
+import { DIM_OPACITY, DURATION, MIN_TARGET, SPRING, rubberBand, shouldDismiss } from '@/lib/motion';
 import { formatMoney } from '@/lib/money';
-import { FieldIdProvider, FocusStage, MorphIcon, Press, Pulse, Collapse, useDimmed, useFocusStage, useReduceMotion, useStableId } from './motion';
+import { FieldIdProvider, FocusStage, MorphIcon, Press, Pulse, Collapse, ease, recentOrigin, useDimmed, useFocusStage, useReduceMotion, useStableId } from './motion';
 import { BackButton, HeaderBar, LargeTitle, MenuButton, TabbedContext, useHeaderInset, useScrollHeader, useSwipeBack, useTabSpace } from './chrome';
-import { font, radius, space, useTheme } from './theme';
+import { elevation, font, radius, space, useTheme } from './theme';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -463,7 +462,8 @@ export function Toggle({ value, onChange, label, hint }: { value: boolean; onCha
   const x = useAnimatedValue(value ? 1 : 0);
   useEffect(() => {
     if (reduce) x.setValue(value ? 1 : 0);
-    else Animated.timing(x, { toValue: value ? 1 : 0, duration: DURATION.fast, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    // Follow through: the knob overshoots its end stop a little and settles. Interruptible: flip it twice quickly and it reverses from where it is.
+    else Animated.spring(x, { toValue: value ? 1 : 0, ...SPRING.follow, useNativeDriver: false }).start();
   }, [value, reduce, x]);
   return (
     <Press
@@ -486,7 +486,7 @@ export function Toggle({ value, onChange, label, hint }: { value: boolean; onCha
           width: 52,
           height: 32,
           borderRadius: 16,
-          backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.track, c.primary] }),
+          backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.track, c.primary], extrapolate: 'clamp' }),
           padding: 3,
           justifyContent: 'center',
         }}
@@ -564,7 +564,7 @@ export function ProgressBar({ value, color, height = 8 }: { value: number; color
   const p = useAnimatedValue(0);
   useEffect(() => {
     if (reduce) p.setValue(pct);
-    else Animated.timing(p, { toValue: pct, duration: DURATION.slow, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    else Animated.timing(p, { toValue: pct, duration: DURATION.slow, easing: ease.inOut, useNativeDriver: NATIVE }).start();
   }, [pct, reduce, p]);
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height, borderRadius: height / 2, backgroundColor: c.track, overflow: 'hidden' }}>
@@ -600,7 +600,7 @@ export function Empty({ icon, title, body, action, onAction }: { icon: string; t
 }
 
 export function Fab({ icon = 'plus', onPress, label }: { icon?: string; onPress: () => void; label?: string }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <Press
       accessibilityLabel={label ?? 'Add'}
@@ -619,11 +619,7 @@ export function Fab({ icon = 'plus', onPress, label }: { icon?: string; onPress:
         justifyContent: 'center',
         flexDirection: 'row',
         gap: 8,
-        elevation: 4,
-        shadowColor: '#000',
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 3 },
+        ...elevation(3, dark),
       }}
     >
       <MorphIcon name={icon} size={26} color={c.accentText} />
@@ -758,16 +754,22 @@ export interface SheetOption<V> {
  * and it resists like a rubber band.
  */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
   const { height: winH } = useWindowDimensions();
   const y = useAnimatedValue(winH);
   const dim = useAnimatedValue(0);
+  // Origin awareness: the sheet grows out of the spot that was tapped, widening from that point as it rises.
+  const grow = useAnimatedValue(0);
+  const [originX, setOriginX] = useState<number | null>(null);
   const sheetH = useRef(winH * 0.5);
   const closeRef = useRef(onClose);
   const [shown, setShown] = useState(visible);
-  if (visible && !shown) setShown(true);
+  if (visible && !shown) {
+    setShown(true);
+    setOriginX(recentOrigin()?.x ?? null);
+  }
 
   useEffect(() => {
     closeRef.current = onClose;
@@ -777,21 +779,23 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     const ms = reduce ? 0 : DURATION.base;
     if (visible) {
       Animated.parallel([
-        Animated.timing(y, { toValue: 0, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
-        Animated.timing(dim, { toValue: 1, duration: DURATION.fast, useNativeDriver: NATIVE }),
+        Animated.timing(y, { toValue: 0, duration: ms, easing: ease.out, useNativeDriver: NATIVE }),
+        Animated.timing(grow, { toValue: 1, duration: ms, easing: ease.out, useNativeDriver: NATIVE }),
+        Animated.timing(dim, { toValue: 1, duration: DURATION.fast, easing: ease.out, useNativeDriver: NATIVE }),
       ]).start();
     } else if (shown) {
       Animated.parallel([
-        Animated.timing(y, { toValue: winH, duration: reduce ? 0 : DURATION.fast, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE }),
-        Animated.timing(dim, { toValue: 0, duration: DURATION.fast, useNativeDriver: NATIVE }),
+        Animated.timing(y, { toValue: winH, duration: reduce ? 0 : DURATION.fast, easing: ease.in, useNativeDriver: NATIVE }),
+        Animated.timing(grow, { toValue: 0, duration: reduce ? 0 : DURATION.fast, easing: ease.in, useNativeDriver: NATIVE }),
+        Animated.timing(dim, { toValue: 0, duration: DURATION.fast, easing: ease.in, useNativeDriver: NATIVE }),
       ]).start(({ finished }) => finished && setShown(false));
     }
-  }, [visible, shown, reduce, winH, y, dim]);
+  }, [visible, shown, reduce, winH, y, dim, grow]);
 
   const pan = useMemo(() => {
     const settle = () =>
       Animated.parallel([
-        Animated.spring(y, { toValue: 0, friction: 8, tension: 140, useNativeDriver: NATIVE }),
+        Animated.spring(y, { toValue: 0, ...SPRING.settle, useNativeDriver: NATIVE }),
         Animated.timing(dim, { toValue: 1, duration: DURATION.fast, useNativeDriver: NATIVE }),
       ]).start();
     // The handlers read refs only inside touch events, never while rendering.
@@ -799,6 +803,8 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+      // Interruptible: grab the sheet while it is still rising or settling and it follows the finger from where it is.
+      onPanResponderGrant: () => y.stopAnimation(),
       onPanResponderMove: (_, g) => {
         // Down follows the finger; up is past the edge, so it resists.
         y.setValue(g.dy >= 0 ? g.dy : -rubberBand(-g.dy, 120));
@@ -829,7 +835,9 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
             borderTopRightRadius: radius.xl,
             maxHeight: '85%',
             paddingBottom: Math.max(insets.bottom, space.md),
-            transform: [{ translateY: y }],
+            ...(originX !== null ? { transformOrigin: `${Math.round(originX)}px 100%` } : null),
+            ...elevation(4, dark),
+            transform: [{ translateY: y }, { scaleX: grow.interpolate({ inputRange: [0, 1], outputRange: [originX !== null ? 0.86 : 1, 1] }) }],
           }}
         >
           <View {...pan.panHandlers}>

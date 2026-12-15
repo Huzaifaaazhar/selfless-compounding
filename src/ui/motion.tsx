@@ -12,18 +12,62 @@
  *  - FocusStage     stage the focus: unfocused fields step back while one is being edited
  *  - Press          instant press feedback (Doherty / Fitts)
  *  - useSwipeNav    swipe between items, rubber-banding at the last one
+ *
+ * Animation principles (see README):
+ *  - ease           slow in, slow out: bezier curves for travelling, arriving and leaving
+ *  - Press          anticipation (wind-up dip), squash and stretch, follow through (springs back past rest)
+ *  - Stagger        staggering: group members arrive one after another
+ *  - useCountUp     secondary action: numbers roll to their new value while the card pulses
+ *  - Standout       von Restorff: the one item in a list that is different
+ *  - Celebration    peak–end rule: a burst on arcs at the high points
+ *  - Toast          peak–end rule: a kind closing line after an action
+ *  - origin         origin awareness: where the last tap landed, so sheets grow from it
+ *
+ * Every animation starts from wherever the value is *now* and never resets,
+ * so any of them can be interrupted (a tap, a drag) and reverse smoothly.
  */
 import { useAnimatedValue } from './anim';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { DIM_OPACITY, DURATION, blurAt, rubberBandSigned, swipeDecision } from '@/lib/motion';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { DIM_OPACITY, DURATION, EASE, SPRING, arcSamples, blurAt, durationFor, exaggerate, rubberBandSigned, squashStretch, staggerDelay, swipeDecision } from '@/lib/motion';
 import { useStore } from '@/state/store';
 import * as feedback from './haptics';
-import { useTheme } from './theme';
+import { elevation, useTheme } from './theme';
+import { T } from './components';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Opacity and transform animate on the native thread; layout and colour need the JS driver. */
 const NATIVE = Platform.OS !== 'web';
+
+/** Slow in, slow out. Travel between two places uses `inOut`; arriving uses `out`; leaving uses `in`. */
+export const ease = {
+  inOut: Easing.bezier(...EASE.inOut),
+  out: Easing.bezier(...EASE.out),
+  in: Easing.bezier(...EASE.in),
+};
+
+/**
+ * Origin awareness: where the last finger landed. Things that open because of a
+ * tap (sheets, menus) grow out of that spot instead of appearing from nowhere.
+ */
+export const origin = { x: 0, y: 0, at: 0 };
+export function recentOrigin(maxAgeMs = 2000): { x: number; y: number } | null {
+  return Date.now() - origin.at < maxAgeMs && origin.at > 0 ? { x: origin.x, y: origin.y } : null;
+}
 
 export function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
@@ -72,10 +116,11 @@ export function Pulse({ id, children, radius = 16, style }: { id: string; childr
     const grow = reduce
       ? Animated.delay(0)
       : Animated.sequence([
-          Animated.timing(scale, { toValue: 1.035, duration: DURATION.instant, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
-          Animated.spring(scale, { toValue: 1, friction: 5, tension: 170, useNativeDriver: NATIVE }),
+          // Exaggerated on purpose: a 3% bump goes unseen on a phone, 6% reads as a heartbeat.
+          Animated.timing(scale, { toValue: exaggerate(1.035, 1.7), duration: DURATION.instant + 20, easing: ease.out, useNativeDriver: NATIVE }),
+          Animated.spring(scale, { toValue: 1, ...SPRING.follow, useNativeDriver: NATIVE }),
         ]);
-    Animated.parallel([grow, Animated.timing(ring, { toValue: 1, duration: DURATION.slow + 40, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE })]).start();
+    Animated.parallel([grow, Animated.timing(ring, { toValue: 1, duration: DURATION.slow + 40, easing: ease.out, useNativeDriver: NATIVE })]).start();
   }, [stamp, reduce, scale, ring]);
 
   return (
@@ -123,7 +168,7 @@ export function MorphIcon({ name, size = 22, color }: { name: string; size?: num
   useEffect(() => {
     if (state.n === 0 || reduce) return;
     progress.setValue(0);
-    Animated.timing(progress, { toValue: 1, duration: DURATION.fast, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(({ finished }) => {
+    Animated.timing(progress, { toValue: 1, duration: DURATION.fast, easing: ease.inOut, useNativeDriver: false }).start(({ finished }) => {
       if (finished) {
         setBlur(0);
         setState((s) => ({ ...s, prev: null }));
@@ -144,7 +189,9 @@ export function MorphIcon({ name, size = 22, color }: { name: string; size?: num
   );
   return (
     <View style={{ width: size, height: size }}>
-      {crossing ? layer(state.prev as string, progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] })) : null}
+      {crossing
+        ? layer(state.prev as string, progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }))
+        : null}
       {layer(state.cur, crossing ? progress : 1, crossing ? progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) : 1)}
     </View>
   );
@@ -159,7 +206,19 @@ export function MorphIcon({ name, size = 22, color }: { name: string; size?: num
  * it in, so a chart appears to be drawn rather than switched on. Give it a
  * `width` when the parent does not decide the width itself.
  */
-export function MaskReveal({ children, delay = 0, duration = DURATION.slow, width: fixed, style }: { children: ReactNode; delay?: number; duration?: number; width?: number; style?: StyleProp<ViewStyle> }) {
+export function MaskReveal({
+  children,
+  delay = 0,
+  duration = DURATION.slow,
+  width: fixed,
+  style,
+}: {
+  children: ReactNode;
+  delay?: number;
+  duration?: number;
+  width?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
   const reduce = useReduceMotion();
   const [measured, setMeasured] = useState(0);
   const p = useAnimatedValue(0);
@@ -170,7 +229,7 @@ export function MaskReveal({ children, delay = 0, duration = DURATION.slow, widt
     if (started.current || width <= 0) return;
     started.current = true;
     if (reduce) p.setValue(1);
-    else Animated.timing(p, { toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    else Animated.timing(p, { toValue: 1, duration, delay, easing: ease.inOut, useNativeDriver: false }).start();
   };
 
   return (
@@ -193,7 +252,7 @@ export function MaskReveal({ children, delay = 0, duration = DURATION.slow, widt
  * Opens and closes a block of content with a mask that slides down, so the
  * thing you tapped grows to hold its details instead of a new view replacing it.
  */
-export function Collapse({ open, children, duration = DURATION.base }: { open: boolean; children: ReactNode; duration?: number }) {
+export function Collapse({ open, children, duration }: { open: boolean; children: ReactNode; duration?: number }) {
   const reduce = useReduceMotion();
   const [h, setH] = useState(0);
   const p = useAnimatedValue(open ? 1 : 0);
@@ -203,7 +262,15 @@ export function Collapse({ open, children, duration = DURATION.base }: { open: b
       p.setValue(open ? 1 : 0);
       return;
     }
-    Animated.timing(p, { toValue: open ? 1 : 0, duration, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    // Timing: a tall block takes longer than a short one. Arriving decelerates, leaving accelerates.
+    Animated.timing(p, {
+      toValue: open ? 1 : 0,
+      duration: duration ?? durationFor(h, { min: DURATION.fast, max: DURATION.base, perPx: 0.12 }),
+      easing: open ? ease.out : ease.in,
+      useNativeDriver: false,
+    }).start();
+    // `h` is read once per change of `open`; re-running on every measure would restart the motion.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reduce, duration, p]);
 
   return (
@@ -233,7 +300,7 @@ export function Scrim({ visible, onPress, style }: { visible: boolean; onPress?:
   const { c } = useTheme();
   const a = useAnimatedValue(visible ? 1 : 0);
   useEffect(() => {
-    Animated.timing(a, { toValue: visible ? 1 : 0, duration: DURATION.fast, useNativeDriver: NATIVE }).start();
+    Animated.timing(a, { toValue: visible ? 1 : 0, duration: DURATION.fast, easing: visible ? ease.out : ease.in, useNativeDriver: NATIVE }).start();
   }, [visible, a]);
   return (
     <Animated.View style={[{ ...StyleSheet.absoluteFill, backgroundColor: c.overlay, opacity: a, pointerEvents: visible ? 'auto' : 'none' }, style]}>
@@ -291,35 +358,280 @@ export function useStableId(): string {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * A pressable that answers the touch within a frame: it sinks slightly and
- * dims the moment the finger lands, and springs back on release. Feedback
- * this fast keeps every tap feeling immediate.
+ * A pressable that answers the touch within a frame.
+ *  - Anticipation: it winds up the moment the finger lands, sinking and widening a touch.
+ *  - Squash and stretch: pressed it flattens; released it stretches taller as it springs up.
+ *  - Follow through: the spring carries it a little past rest before it settles.
+ *  - Interruptible: a new touch takes over from wherever the last motion had got to.
  */
-export function Press({ style, children, onPressIn, onPressOut, scaleTo = 0.97, dimTo = 0.86, disabled, ...rest }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; dimTo?: number }) {
+export function Press({
+  style,
+  children,
+  onPressIn,
+  onPressOut,
+  scaleTo = 0.96,
+  dimTo = 0.86,
+  disabled,
+  ...rest
+}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; dimTo?: number }) {
   const reduce = useReduceMotion();
   const a = useAnimatedValue(0);
-  const to = (v: number, ms: number) => Animated.timing(a, { toValue: v, duration: ms, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
+  const down = () => Animated.timing(a, { toValue: 1, duration: DURATION.instant, easing: ease.out, useNativeDriver: NATIVE }).start();
+  const up = () => Animated.spring(a, { toValue: 0, ...SPRING.follow, useNativeDriver: NATIVE }).start();
   const base = disabled ? 0.45 : 1;
-  const animated = {
-    transform: [{ scale: reduce ? 1 : a.interpolate({ inputRange: [0, 1], outputRange: [1, scaleTo] }) }],
-    opacity: a.interpolate({ inputRange: [0, 1], outputRange: [base, base * dimTo] }),
-  };
+  const flat = Math.max(0.5, Math.min(1, scaleTo)); // how low it sinks
+  const squash = squashStretch((1 - flat) * 0.5);
+  const lift = 1 + (1 - flat) * 1.2; // the stretch on the way back up
+  const animated = reduce
+    ? { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [base, base * dimTo], extrapolate: 'clamp' }) }
+    : {
+        transform: [
+          { scaleX: a.interpolate({ inputRange: [-1, 0, 1], outputRange: [2 - lift, 1, squash.x] }) },
+          { scaleY: a.interpolate({ inputRange: [-1, 0, 1], outputRange: [lift, 1, flat] }) },
+        ],
+        opacity: a.interpolate({ inputRange: [0, 1], outputRange: [base, base * dimTo], extrapolate: 'clamp' }),
+      };
   return (
     <AnimatedPressable
       {...rest}
       disabled={disabled}
       onPressIn={(e) => {
-        to(1, DURATION.instant);
+        origin.x = e.nativeEvent?.pageX ?? origin.x;
+        origin.y = e.nativeEvent?.pageY ?? origin.y;
+        origin.at = Date.now();
+        down();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        to(0, DURATION.fast);
+        up();
         onPressOut?.(e);
       }}
       style={[style as object, animated] as never}
     >
       {children}
     </AnimatedPressable>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Staggering                                                          */
+/* ------------------------------------------------------------------ */
+
+const seenStagger = new Set<string>();
+
+/**
+ * Members of a group arrive one after another instead of all at once, so the eye
+ * is led down the list. Runs once per `seenKey` for the life of the app, so
+ * scrolling a row back into view (or switching tabs) stays quiet.
+ */
+export function Stagger({ index, count = 8, seenKey, children, style }: { index: number; count?: number; seenKey?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const reduce = useReduceMotion();
+  const [play] = useState(() => !seenKey || !seenStagger.has(seenKey));
+  const p = useAnimatedValue(play ? 0 : 1);
+  useEffect(() => {
+    if (seenKey) seenStagger.add(seenKey);
+    if (!play) return;
+    if (reduce) {
+      p.setValue(1);
+      return;
+    }
+    Animated.timing(p, { toValue: 1, duration: DURATION.base, delay: staggerDelay(index, count), easing: ease.out, useNativeDriver: NATIVE }).start();
+  }, [play, reduce, index, count, seenKey, p]);
+  return <Animated.View style={[style, { opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>{children}</Animated.View>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Secondary action: numbers roll to their new value                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The balance does not just jump when an entry is saved: it rolls to the new
+ * figure while the card around it pulses, a second thing happening beside the
+ * main one. Starts from where it is, so it can be interrupted by another change.
+ */
+export function useCountUp(value: number): number {
+  const reduce = useReduceMotion();
+  const a = useAnimatedValue(value);
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    const id = a.addListener(({ value: v }) => setShown(v));
+    return () => a.removeListener(id);
+  }, [a]);
+  useEffect(() => {
+    if (reduce) {
+      a.setValue(value);
+      return;
+    }
+    Animated.timing(a, { toValue: value, duration: DURATION.slow, easing: ease.inOut, useNativeDriver: false }).start();
+  }, [value, reduce, a]);
+  return shown;
+}
+
+/* ------------------------------------------------------------------ */
+/* Von Restorff: the one that is different                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Marks the single most important row of a list. Everything else stays quiet, so
+ * this one is the one remembered: a saffron edge grows down its side and it takes
+ * a faint saffron tint. Use it on at most one item per list (see `pickStandout`).
+ */
+export function Standout({ active, children, radius = 16 }: { active: boolean; children: ReactNode; radius?: number }) {
+  const { c } = useTheme();
+  const reduce = useReduceMotion();
+  const p = useAnimatedValue(active ? 0 : 1);
+  useEffect(() => {
+    if (!active) return;
+    if (reduce) {
+      p.setValue(1);
+      return;
+    }
+    Animated.timing(p, { toValue: 1, duration: DURATION.slow, delay: DURATION.fast, easing: ease.inOut, useNativeDriver: false }).start();
+  }, [active, reduce, p]);
+  if (!active) return <>{children}</>;
+  return (
+    <View style={{ borderRadius: radius, backgroundColor: c.accent + '1F', overflow: 'hidden' }}>
+      <Animated.View
+        style={{ position: 'absolute', left: 0, top: 0, width: 4, height: p.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }), backgroundColor: c.accent }}
+      />
+      {children}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Peak–end rule: celebrate the high point, close kindly               */
+/* ------------------------------------------------------------------ */
+
+/** Call at a high point: a goal reached, every debt cleared, every rupee given a job. */
+export function celebrate(kind: string, message?: string) {
+  useStore.getState().celebrate(kind);
+  if (message) useStore.getState().say(message);
+  feedback.success();
+}
+
+const PARTICLES = 22;
+
+/**
+ * Pieces of confetti thrown from the middle of the screen on arcs: they rise
+ * fast, hang, and fall (slow in, slow out). Mount once at the root.
+ */
+export function Celebration() {
+  const { c } = useTheme();
+  const reduce = useReduceMotion();
+  const { width, height } = useWindowDimensions();
+  const stamp = useStore((s) => s.celebration?.at ?? 0);
+  const t = useAnimatedValue(0);
+  const last = useRef(0);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    if (!stamp || stamp === last.current || Date.now() - stamp > 1500 || reduce) return;
+    last.current = stamp;
+    t.stopAnimation();
+    t.setValue(0);
+    setRound(stamp);
+    Animated.timing(t, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: NATIVE }).start();
+  }, [stamp, reduce, t]);
+
+  const pieces = useMemo(() => {
+    if (!round) return [];
+    // A seeded spread, so it looks scattered but is the same on every render.
+    let seed = round % 2147483647;
+    const rnd = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    const palette = [c.accent, c.primary, c.good, c.accent];
+    return Array.from({ length: PARTICLES }, (_, i) => {
+      const angle = -Math.PI / 2 + (rnd() - 0.5) * 2.2;
+      const reach = 110 + rnd() * 170;
+      const apex = { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach };
+      const land = { x: apex.x * 1.25 + (rnd() - 0.5) * 40, y: height * 0.28 + rnd() * 80 };
+      const up = arcSamples({ x: 0, y: 0 }, apex, -10, 4);
+      const down = arcSamples(apex, land, 14, 4);
+      const pts = [...up.map((p) => ({ t: p.t * 0.4, x: p.x, y: p.y })), ...down.slice(1).map((p) => ({ t: 0.4 + p.t * 0.6, x: p.x, y: p.y }))];
+      return { key: i, color: palette[i % palette.length], size: 6 + Math.round(rnd() * 6), spin: (rnd() - 0.5) * 6, pts };
+    });
+  }, [round, c, height]);
+
+  if (!round || reduce) return null;
+  return (
+    <View pointerEvents="none" style={{ ...StyleSheet.absoluteFill, zIndex: 50 }}>
+      {pieces.map((p) => (
+        <Animated.View
+          key={p.key}
+          style={{
+            position: 'absolute',
+            left: width / 2,
+            top: height * 0.58,
+            width: p.size,
+            height: p.size * 0.6,
+            borderRadius: 2,
+            backgroundColor: p.color,
+            opacity: t.interpolate({ inputRange: [0, 0.05, 0.75, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [
+              { translateX: t.interpolate({ inputRange: p.pts.map((q) => q.t), outputRange: p.pts.map((q) => q.x) }) },
+              { translateY: t.interpolate({ inputRange: p.pts.map((q) => q.t), outputRange: p.pts.map((q) => q.y) }) },
+              { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.spin * 180}deg`] }) },
+            ],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The last moment of an action, a short kind line that rises, stays long enough
+ * to read, and leaves. Interruptible: a new line replaces the old one at once.
+ */
+export function Toast() {
+  const { c, dark } = useTheme();
+  const reduce = useReduceMotion();
+  const insets = useSafeAreaInsets();
+  const toast = useStore((s) => s.toast);
+  const p = useAnimatedValue(0);
+  const [text, setText] = useState('');
+  const last = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!toast || toast.at === last.current || Date.now() - toast.at > 1500) return;
+    last.current = toast.at;
+    if (timer.current) clearTimeout(timer.current);
+    setText(toast.text);
+    if (reduce) p.setValue(1);
+    else Animated.spring(p, { toValue: 1, ...SPRING.settle, useNativeDriver: NATIVE }).start();
+    timer.current = setTimeout(() => Animated.timing(p, { toValue: 0, duration: DURATION.fast, easing: ease.in, useNativeDriver: NATIVE }).start(), 2800);
+  }, [toast, reduce, p]);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  if (!text) return null;
+  return (
+    <Animated.View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        bottom: insets.bottom + 96,
+        alignItems: 'center',
+        zIndex: 40,
+        opacity: p.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+        transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }, { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+      }}
+    >
+      <Pressable
+        accessibilityRole="alert"
+        onPress={() => Animated.timing(p, { toValue: 0, duration: DURATION.fast, easing: ease.in, useNativeDriver: NATIVE }).start()}
+        style={{ backgroundColor: dark ? c.surface : c.text, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, maxWidth: 420, ...elevation(3, dark) }}
+      >
+        <T v="body" color={dark ? c.text : c.bg}>
+          {text}
+        </T>
+      </Pressable>
+    </Animated.View>
   );
 }
 

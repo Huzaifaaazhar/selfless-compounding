@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { allocationView } from '@/lib/allocation';
 import { currentMonth, daysInMonth, monthLabel } from '@/lib/dates';
 import { categoryMap, live, summarizeMonth } from '@/lib/ledger';
+import { pickStandout } from '@/lib/motion';
 import { formatMoney } from '@/lib/money';
 import { buildYearPlan } from '@/lib/yearplan';
 import { useData, useLedger, useRates } from '@/state/derived';
@@ -11,7 +12,8 @@ import { StackedBar } from '@/ui/charts';
 import { ExpandingFab } from '@/ui/ExpandingFab';
 import { TabPage } from '@/ui/chrome';
 import { Button, Card, Empty, Icon, IconBubble, ProgressBar, Row, Screen, SectionHeader, T } from '@/ui/components';
-import { space, useTheme } from '@/ui/theme';
+import { Stagger, Standout } from '@/ui/motion';
+import { radius, space, useTheme } from '@/ui/theme';
 
 const METHOD_NAME: Record<string, string> = {
   '50-30-20': '50/30/20 rule',
@@ -37,6 +39,11 @@ export default function Plan() {
   const s = useMemo(() => summarizeMonth(data, entries, month, rates), [data, entries, month, rates]);
   const cats = useMemo(() => categoryMap(data), [data]);
   const budgets = live(data.budgets).sort((a, b) => (cats.get(a.categoryId)?.name ?? '').localeCompare(cats.get(b.categoryId)?.name ?? ''));
+  // Von Restorff: of all the budgets, only the one closest to (or past) its limit stands out, and only once it is at 85%.
+  const hot = pickStandout(
+    budgets.map((b) => (b.amount ? (s.byCategory.get(b.categoryId) ?? 0) / b.amount : 0)),
+    0.85,
+  );
   const view = useMemo(() => allocationView(data, entries, month, rates, s.income), [data, entries, month, rates, s.income]);
   const thisYear = new Date().getFullYear();
   const ypThis = useMemo(() => buildYearPlan({ data, entries, rates, year: thisYear }), [data, entries, rates, thisYear]);
@@ -283,27 +290,31 @@ export default function Plan() {
               />
             </Card>
           ) : (
-            budgets.map((b) => {
+            budgets.map((b, bi) => {
               const cat = cats.get(b.categoryId);
               const spent = s.byCategory.get(b.categoryId) ?? 0;
               const left = b.amount - spent;
               const perDay = left / Math.max(1, dim - day + 1);
               return (
-                <Card key={b.id} onPress={() => router.push({ pathname: '/budget', params: { id: b.id } })}>
-                  <Row between>
-                    <Row gap={space.sm}>
-                      <IconBubble icon={cat?.icon ?? 'shape'} color={cat?.color ?? c.primary} size={32} />
-                      <T v="h3">{cat?.name ?? 'Category'}</T>
-                    </Row>
-                    <T v="small" muted>
-                      {formatMoney(spent, base, { compact: true })} / {formatMoney(b.amount, base, { compact: true })}
-                    </T>
-                  </Row>
-                  <ProgressBar value={b.amount ? spent / b.amount : 0} />
-                  <T v="small" color={left < 0 ? c.danger : c.textMuted}>
-                    {left >= 0 ? `${formatMoney(left, base)} left · ~${formatMoney(perDay, base, { compact: true })}/day` : `${formatMoney(-left, base)} over budget`}
-                  </T>
-                </Card>
+                <Stagger key={b.id} index={bi} count={budgets.length} seenKey={`plan:b:${b.id}`}>
+                  <Standout active={bi === hot} radius={radius.lg}>
+                    <Card onPress={() => router.push({ pathname: '/budget', params: { id: b.id } })}>
+                      <Row between>
+                        <Row gap={space.sm}>
+                          <IconBubble icon={cat?.icon ?? 'shape'} color={cat?.color ?? c.primary} size={32} />
+                          <T v="h3">{cat?.name ?? 'Category'}</T>
+                        </Row>
+                        <T v="small" muted>
+                          {formatMoney(spent, base, { compact: true })} / {formatMoney(b.amount, base, { compact: true })}
+                        </T>
+                      </Row>
+                      <ProgressBar value={b.amount ? spent / b.amount : 0} />
+                      <T v="small" color={left < 0 ? c.danger : c.textMuted}>
+                        {left >= 0 ? `${formatMoney(left, base)} left · ~${formatMoney(perDay, base, { compact: true })}/day` : `${formatMoney(-left, base)} over budget`}
+                      </T>
+                    </Card>
+                  </Standout>
+                </Stagger>
               );
             })
           )}

@@ -12,6 +12,8 @@ import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, MoreOptions, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
 import { confirmed } from '@/ui/motion';
+import { closingLine } from '@/lib/motion';
+import { categoryMap, ledgerEntries, live, rootCategory, summarizeMonth } from '@/lib/ledger';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { space, useTheme } from '@/ui/theme';
@@ -137,6 +139,19 @@ export default function TransactionScreen() {
       upsert('transactions', base);
     }
     confirmed([`tx:${base.id}`, 'home:balance']);
+    // Peak–end rule: the last thing you see is what you most want to know, how this left your budget.
+    const after = useStore.getState();
+    let line = closingLine({ kind });
+    if (kind === 'expense' && categoryId) {
+      const cmap = categoryMap(after.data);
+      const root = rootCategory(cmap, categoryId);
+      const budget = root ? live(after.data.budgets).find((b) => b.categoryId === root.id) : undefined;
+      if (root && budget?.amount) {
+        const spent = summarizeMonth(after.data, ledgerEntries(after.data), date.slice(0, 7), after.rates).byCategory.get(root.id) ?? 0;
+        line = closingLine({ kind, budgetName: root.name, budgetUsed: spent / budget.amount });
+      }
+    }
+    after.say(line);
     router.back();
   };
 

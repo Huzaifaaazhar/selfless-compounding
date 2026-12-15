@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ROUNDING_STEPS, plannedDetail, sourceOf, totalPercent } from '@/lib/allocation';
 import { currentMonth } from '@/lib/dates';
@@ -10,7 +10,8 @@ import { useData, useLedger, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { StackedBar } from '@/ui/charts';
 import { Button, Card, Chip, Icon, IconBubble, Input, MoreOptions, Row, Screen, SectionHeader, Segmented, T, Toggle } from '@/ui/components';
-import { Pulse } from '@/ui/motion';
+import { Pulse, celebrate } from '@/ui/motion';
+import { fullyPlanned } from '@/lib/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
@@ -56,6 +57,13 @@ export default function AllocationScreen() {
   const allPercent = buckets.every((b) => sourceOf(b) === 'percent');
   const allocated = amounts.reduce((a, v) => a + v, 0);
   const unassigned = Math.round((incomeBase - allocated) * 100) / 100;
+  // Peak: the moment the last unassigned rupee is given a job.
+  const prevUnassigned = useRef<number | null>(null);
+  useEffect(() => {
+    const before = prevUnassigned.current;
+    prevUnassigned.current = unassigned;
+    if (before !== null && fullyPlanned(before, unassigned, incomeBase)) celebrate('fully-planned', 'Every rupee has a job.');
+  }, [unassigned, incomeBase]);
   const total = totalPercent(buckets);
   const remaining = Math.round((100 - total) * 1000) / 1000;
   const largest = buckets.reduce<number>((best, b, i) => (b.percent > (buckets[best]?.percent ?? -1) ? i : best), 0);
