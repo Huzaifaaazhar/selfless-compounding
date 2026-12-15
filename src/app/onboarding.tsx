@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { parseAmount } from '@/lib/money';
 import type { BudgetMethod } from '@/lib/types';
 import { driveSupported } from '@/services/drive';
 import { setPassphrase } from '@/services/secrets';
@@ -27,6 +28,7 @@ export default function Onboarding() {
   const [step, setStep] = useState<'welcome' | 'setup' | 'passphrase'>('welcome');
   const [name, setName] = useState(settings.myName === 'Me' ? '' : settings.myName);
   const [currency, setCurrency] = useState(settings.baseCurrency);
+  const [salary, setSalary] = useState('');
   const [method, setMethod] = useState<BudgetMethod>(settings.budgetMethod);
   const [busy, setBusy] = useState(false);
   const [pass, setPass] = useState('');
@@ -126,7 +128,7 @@ export default function Onboarding() {
       footer={
         <Button
           title="Let's go"
-          onPress={() => updateSettings({ myName: name.trim() || 'Me', baseCurrency: currency, budgetMethod: method, onboarded: true })}
+          onPress={() => updateSettings({ myName: name.trim() || 'Me', baseCurrency: currency, budgetMethod: method, monthlyIncome: parseAmount(salary) || undefined, onboarded: true })}
         />
       }
       contentStyle={{ paddingTop: insets.top + space.lg }}
@@ -136,6 +138,9 @@ export default function Onboarding() {
         <Input value={name} onChangeText={setName} placeholder="e.g. Ali" />
       </Field>
       <CurrencyField label="Main currency" value={currency} onChange={setCurrency} />
+      <Field label="Monthly salary (optional)" hint="Lets you split your salary into buckets and plan your year. You can add it later.">
+        <Input value={salary} onChangeText={setSalary} keyboardType="decimal-pad" placeholder="e.g. 150000" />
+      </Field>
       <T v="small" faint>
         You can record entries in any currency — everything is converted to your main currency on the dashboard.
       </T>

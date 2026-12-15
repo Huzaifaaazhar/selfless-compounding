@@ -1,38 +1,47 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { ACCOUNT_COLORS } from '@/lib/defaults';
 import { parseAmount } from '@/lib/money';
+import type { GoalPriority } from '@/lib/types';
+import { PRIORITY_LABEL } from '@/lib/yearplan';
 import { useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconButton, Input, Row, Screen, T } from '@/ui/components';
+import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
 
+const ICONS = ['flag-checkered', 'airplane', 'glass-cocktail', 'laptop', 'cellphone', 'ring', 'mosque', 'car', 'motorbike', 'home', 'school', 'gift', 'camera', 'medical-bag', 'baby-carriage', 'dumbbell', 'palm-tree', 'music', 'shield-check', 'cash-multiple'];
+
 export default function GoalScreen() {
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; name?: string; icon?: string; year?: string }>();
   const data = useData();
   const upsert = useStore((s) => s.upsert);
   const remove = useStore((s) => s.remove);
-  const existing = id ? data.goals.find((g) => g.id === id) : undefined;
-  const [name, setName] = useState(existing?.name ?? '');
+  const existing = params.id ? data.goals.find((g) => g.id === params.id) : undefined;
+  const thisYear = new Date().getFullYear();
+  const [name, setName] = useState(existing?.name ?? params.name ?? '');
   const [target, setTarget] = useState(existing ? String(existing.target) : '');
   const [saved, setSaved] = useState(existing ? String(existing.saved) : '0');
   const [add, setAdd] = useState('');
   const [currency, setCurrency] = useState(existing?.currency ?? data.settings.baseCurrency);
+  const [year, setYear] = useState(existing?.year ?? (existing?.deadline ? Number(existing.deadline.slice(0, 4)) : Number(params.year) || thisYear));
+  const [priority, setPriority] = useState<GoalPriority>(existing?.priority ?? 'want');
+  const [icon, setIcon] = useState(existing?.icon ?? params.icon ?? 'flag-checkered');
   const [deadline, setDeadline] = useState(existing?.deadline ?? '');
-  const [color, setColor] = useState(existing?.color ?? ACCOUNT_COLORS[0]);
+  const [color, setColor] = useState(existing?.color ?? ACCOUNT_COLORS[data.goals.length % ACCOUNT_COLORS.length]);
   const [error, setError] = useState<string | null>(null);
+  const years = [...new Set([thisYear, thisYear + 1, thisYear + 2, thisYear + 3, year])].sort();
 
   const save = () => {
     const t = parseAmount(target);
     if (!name.trim()) return setError('Give your goal a name.');
-    if (!t || t <= 0) return setError('Enter a target amount.');
+    if (!t || t <= 0) return setError('Enter how much money it needs.');
     const s = (parseAmount(saved) ?? 0) + (parseAmount(add) ?? 0);
     if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return setError('Use YYYY-MM-DD for the date.');
-    upsert('goals', { id: existing?.id ?? newId(), name: name.trim(), target: t, saved: s, currency, deadline: deadline || undefined, color });
+    upsert('goals', { id: existing?.id ?? newId(), name: name.trim(), target: t, saved: s, currency, deadline: deadline || undefined, color, year, icon, priority });
     router.back();
   };
 
@@ -40,6 +49,7 @@ export default function GoalScreen() {
     <Screen footer={<Button title="Save goal" onPress={save} />}>
       <Stack.Screen
         options={{
+          title: existing ? 'Edit goal' : 'New goal',
           headerRight: existing
             ? () => (
                 <IconButton
@@ -56,15 +66,42 @@ export default function GoalScreen() {
             : undefined,
         }}
       />
+      <Row>
+        <IconBubble icon={icon} color={color} size={52} />
+        <T muted style={{ flex: 1 }}>
+          Something you want to do or buy on top of covering your living costs.
+        </T>
+      </Row>
       <Field label="Goal" error={error}>
-        <Input value={name} onChangeText={setName} placeholder="e.g. Emergency fund, New laptop, Umrah" />
+        <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Trip to the north, Friends' party, New laptop, Umrah" />
       </Field>
-      <AmountField label="Target" value={target} onChange={setTarget} currency={currency} />
+      <AmountField label={`Money needed in ${year}`} value={target} onChange={setTarget} currency={currency} />
       <CurrencyField value={currency} onChange={setCurrency} />
+      <Field label="Which year?">
+        <Row wrap>
+          {years.map((y) => (
+            <Chip key={y} label={String(y)} active={year === y} onPress={() => setYear(y)} />
+          ))}
+        </Row>
+      </Field>
+      <Field label="How important?" hint="Your income pays for goals in this order, after living costs.">
+        <Segmented<GoalPriority>
+          value={priority}
+          onChange={setPriority}
+          options={(Object.keys(PRIORITY_LABEL) as GoalPriority[]).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
+        />
+      </Field>
       <AmountField label="Saved so far" value={saved} onChange={setSaved} currency={currency} />
-      {existing ? <AmountField label="Add to savings now" value={add} onChange={setAdd} currency={currency} hint="Adds to 'saved so far' when you save." /> : null}
-      <Field label="Target date (optional)" hint="YYYY-MM-DD — you'll get a monthly savings suggestion.">
-        <Input value={deadline} onChangeText={setDeadline} placeholder="2027-06-30" keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'} />
+      {existing ? <AmountField label="Add to savings now" value={add} onChange={setAdd} currency={currency} hint="Added to 'saved so far' when you save." /> : null}
+      <Field label="Exact date (optional)" hint="YYYY-MM-DD — otherwise the end of the chosen year.">
+        <Input value={deadline} onChangeText={setDeadline} placeholder={`${year}-06-30`} keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'} />
+      </Field>
+      <Field label="Icon">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {ICONS.map((i) => (
+            <Chip key={i} label="" icon={i} active={icon === i} color={color} onPress={() => setIcon(i)} />
+          ))}
+        </ScrollView>
       </Field>
       <Field label="Colour">
         <Row wrap>
@@ -73,9 +110,6 @@ export default function GoalScreen() {
           ))}
         </Row>
       </Field>
-      <T v="small" faint>
-        Tip: record the actual transfer as a Savings & Investing expense (or a transfer to a savings account), then update the goal here.
-      </T>
     </Screen>
   );
 }

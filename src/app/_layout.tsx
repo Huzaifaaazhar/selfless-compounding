@@ -59,6 +59,11 @@ export default function RootLayout() {
           <Stack.Screen name="sync" options={{ title: 'Backup & sync' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
           <Stack.Screen name="tips" options={{ title: 'Money tips' }} />
+          <Stack.Screen name="allocation" options={{ title: 'Salary split' }} />
+          <Stack.Screen name="bucket" options={{ ...modal, title: 'Bucket' }} />
+          <Stack.Screen name="year-plan" options={{ title: 'Year plan' }} />
+          <Stack.Screen name="year-budget" options={{ title: 'Year budget' }} />
+          <Stack.Screen name="plan-line" options={{ ...modal, title: 'Expense' }} />
         </Stack.Protected>
       </Stack>
     </SafeAreaProvider>

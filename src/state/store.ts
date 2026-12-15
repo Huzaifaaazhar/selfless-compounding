@@ -10,10 +10,10 @@ import { create } from 'zustand';
 import { PassphraseRequiredError, WrongPassphraseError } from '@/lib/backup';
 import { isKnownCurrency } from '@/lib/currencies';
 import { today } from '@/lib/dates';
-import { createInitialData } from '@/lib/defaults';
+import { createInitialData, DEFAULT_ALLOCATION, ensureDefaultCategories } from '@/lib/defaults';
 import { materializeRecurring } from '@/lib/ledger';
 import { isAppData, mergeData, normalizeData } from '@/lib/merge';
-import type { AppData, CollectionItem, CollectionName, ID, RatesSnapshot, Settings } from '@/lib/types';
+import type { AllocationPlan, AppData, CollectionItem, CollectionName, ID, RatesSnapshot, Settings } from '@/lib/types';
 import * as drive from '@/services/drive';
 import { getRates } from '@/services/rates';
 import { readText, writeText } from '@/services/storage';
@@ -42,6 +42,8 @@ interface Store {
   upsert: <C extends CollectionName>(collection: C, item: Omit<CollectionItem<C>, 'createdAt' | 'updatedAt'> & Partial<Pick<CollectionItem<C>, 'createdAt'>>) => void;
   remove: (collection: CollectionName, id: ID) => void;
   updateSettings: (patch: Partial<Omit<Settings, 'updatedAt'>>) => void;
+  /** Change the salary split (buckets, rounding, base). Creates it if it doesn't exist yet. */
+  setAllocation: (patch: Partial<Omit<AllocationPlan, 'updatedAt'>>) => void;
   replaceData: (data: AppData) => void;
   refreshRates: (force?: boolean) => Promise<void>;
   connectDrive: () => Promise<boolean>;
@@ -124,7 +126,7 @@ export const useStore = create<Store>((set, get) => {
         // prefers the backed-up settings and categories.
         data = createInitialData(detectCurrency(), newId(), 0);
       }
-      data = runRecurring(data);
+      data = ensureDefaultCategories(runRecurring(data));
       set({ data, ready: true });
       persist(data);
 
@@ -183,6 +185,12 @@ export const useStore = create<Store>((set, get) => {
     updateSettings(patch) {
       const data = get().data;
       commit({ ...data, settings: { ...data.settings, ...patch, updatedAt: Date.now() } });
+    },
+
+    setAllocation(patch) {
+      const data = get().data;
+      const current = data.allocation ?? { ...DEFAULT_ALLOCATION, updatedAt: 0 };
+      commit({ ...data, allocation: { ...current, ...patch, updatedAt: Date.now() } });
     },
 
     replaceData(data) {

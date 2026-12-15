@@ -192,3 +192,28 @@ export function Legend({ items, currency, total }: { items: Slice[]; currency: s
     </View>
   );
 }
+
+/** One horizontal bar split into coloured segments, with an optional marker line (e.g. expected income). */
+export function StackedBar({
+  segments,
+  height = 14,
+  marker,
+}: {
+  segments: { id: string; value: number; color: string }[];
+  height?: number;
+  marker?: { at: number; color: string };
+}) {
+  const { c } = useTheme();
+  const total = segments.reduce((a, s) => a + Math.max(0, s.value), 0);
+  const scale = Math.max(total, marker?.at ?? 0, 1);
+  return (
+    <View style={{ height: height + 8, justifyContent: 'flex-end' }}>
+      <View style={{ height, borderRadius: height / 2, backgroundColor: c.track, overflow: 'hidden', flexDirection: 'row' }}>
+        {segments.map((s) =>
+          s.value > 0 ? <View key={s.id} style={{ width: `${(s.value / scale) * 100}%`, height: '100%', backgroundColor: s.color }} /> : null,
+        )}
+      </View>
+      {marker ? <View style={{ position: 'absolute', left: `${Math.min(99.5, (marker.at / scale) * 100)}%`, top: 0, bottom: 0, width: 3, borderRadius: 2, backgroundColor: marker.color }} /> : null}
+    </View>
+  );
+}

@@ -97,14 +97,75 @@ export interface Budget extends Entity {
   amount: number;
 }
 
+export type GoalPriority = 'must' | 'want' | 'dream';
+
+/**
+ * A goal with an amount needed in a given year (travel, a party, Umrah, a
+ * laptop…). Everything above the cost of simply surviving is a "plus", and
+ * goals are what the plus is for.
+ */
 export interface Goal extends Entity {
   name: string;
+  /** Money needed for this goal in `year`. */
   target: number;
   saved: number;
   currency: CurrencyCode;
   deadline?: ISODate;
   color: string;
+  /** Calendar year the money is needed in. Defaults to the deadline's year, else the current year. */
+  year?: number;
+  icon?: string;
+  priority?: GoalPriority;
 }
+
+/* ------------------------------------------------------------------ */
+/* Salary split ("buckets") and the year budget grid                   */
+/* ------------------------------------------------------------------ */
+
+export type BucketKind = 'spend' | 'save';
+
+/**
+ * One slice of income, e.g. "Emergency fund 10%". What counts toward it is
+ * defined by 50/30/20-style groups, specific categories, and/or accounts that
+ * money is transferred into.
+ */
+export interface Bucket {
+  id: ID;
+  name: string;
+  /** Share of income, 0–100. */
+  percent: number;
+  icon: string;
+  color: string;
+  /** spend: stay under the amount. save: reach the amount. */
+  kind: BucketKind;
+  groups?: BudgetGroup[];
+  categoryIds?: ID[];
+  /** Transfers into these accounts count as money put into the bucket. */
+  accountIds?: ID[];
+}
+
+export interface AllocationPlan {
+  updatedAt: number;
+  presetId?: string;
+  /** Split the fixed monthly salary, or whatever was actually received this month. */
+  base: 'salary' | 'actual';
+  /** Round each bucket to a multiple of this (0 = exact to the cent). */
+  rounding: number;
+  /** Let the largest bucket absorb rounding so the buckets add up to the income exactly. */
+  absorb: boolean;
+  buckets: Bucket[];
+}
+
+/** One planned expense row in the year budget grid: an amount for each month, Jan–Dec. */
+export interface PlanLine extends Entity {
+  year: number;
+  name: string;
+  categoryId?: ID;
+  months: number[];
+  sort?: number;
+}
+
+export type SurvivalMode = 'manual' | 'essentials' | 'all' | 'plan';
 
 /* ------------------------------------------------------------------ */
 /* Splitting                                                           */
@@ -217,6 +278,11 @@ export interface Settings {
   defaultServicePct: number;
   myName: string;
   onboarded: boolean;
+  /** Monthly salary / expected income, in the base currency. */
+  monthlyIncome?: number;
+  /** How the "cost of surviving" is worked out. */
+  survivalMode?: SurvivalMode;
+  survivalManual?: number;
   updatedAt: number;
 }
 
@@ -235,9 +301,11 @@ export interface AppData {
   groups: Group[];
   splits: SplitExpense[];
   settlements: Settlement[];
+  planLines: PlanLine[];
+  allocation?: AllocationPlan;
 }
 
-export type CollectionName = Exclude<keyof AppData, 'schemaVersion' | 'datasetId' | 'settings'>;
+export type CollectionName = Exclude<keyof AppData, 'schemaVersion' | 'datasetId' | 'settings' | 'allocation'>;
 
 export const COLLECTIONS: CollectionName[] = [
   'accounts',
@@ -250,6 +318,7 @@ export const COLLECTIONS: CollectionName[] = [
   'groups',
   'splits',
   'settlements',
+  'planLines',
 ];
 
 export type CollectionItem<C extends CollectionName> = AppData[C][number];

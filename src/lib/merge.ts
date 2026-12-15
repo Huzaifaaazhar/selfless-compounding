@@ -18,9 +18,17 @@ function mergeList<T extends Entity>(a: T[], b: T[]): T[] {
   return [...map.values()];
 }
 
+function newer<T extends { updatedAt: number }>(a?: T, b?: T): T | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return b.updatedAt > a.updatedAt ? b : a;
+}
+
 export function mergeData(local: AppData, remote: AppData): AppData {
   const out: AppData = {
     ...local,
+    // The salary split is edited as a whole, so the newer copy wins.
+    allocation: newer(local.allocation, remote.allocation),
     // Adopt the remote dataset id so every device converges on one identity.
     datasetId: remote.datasetId || local.datasetId,
     settings: remote.settings.updatedAt > local.settings.updatedAt ? remote.settings : local.settings,
@@ -34,6 +42,7 @@ export function mergeData(local: AppData, remote: AppData): AppData {
 /** True if merging `incoming` into `base` would change anything. */
 export function wouldChange(base: AppData, incoming: AppData): boolean {
   if (incoming.settings.updatedAt > base.settings.updatedAt) return true;
+  if ((incoming.allocation?.updatedAt ?? 0) > (base.allocation?.updatedAt ?? 0)) return true;
   for (const c of COLLECTIONS) {
     const map = new Map((base[c] as Entity[]).map((x) => [x.id, x.updatedAt]));
     for (const y of incoming[c] as Entity[]) {

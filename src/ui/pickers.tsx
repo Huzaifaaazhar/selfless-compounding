@@ -261,3 +261,40 @@ export function CategorySheet({ visible, onClose, kind, value, onSelect }: { vis
     </Sheet>
   );
 }
+
+/** Multi-select of categories and sub-categories (a parent chip means "all of it"). */
+export function CategoryMultiSheet({
+  visible,
+  onClose,
+  selected,
+  onChange,
+  title = 'Choose categories',
+}: {
+  visible: boolean;
+  onClose: () => void;
+  selected: ID[];
+  onChange: (ids: ID[]) => void;
+  title?: string;
+}) {
+  const { parents, children } = useCategories();
+  const toggle = (id: ID) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  return (
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}>
+        {parents
+          .filter((p) => p.kind === 'expense')
+          .map((p) => (
+            <View key={p.id} style={{ gap: 6 }}>
+              <Chip label={`${p.name} (all)`} icon={p.icon} color={p.color} active={selected.includes(p.id)} onPress={() => toggle(p.id)} />
+              <Row wrap>
+                {children(p.id).map((s) => (
+                  <Chip key={s.id} label={s.name} color={p.color} active={selected.includes(s.id)} onPress={() => toggle(s.id)} />
+                ))}
+              </Row>
+            </View>
+          ))}
+        <Button title="Done" onPress={onClose} />
+      </ScrollView>
+    </Sheet>
+  );
+}

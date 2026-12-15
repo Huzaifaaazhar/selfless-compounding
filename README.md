@@ -40,8 +40,14 @@ Drive, optionally end-to-end encrypted.
 - A library of general money habits (pay yourself first, emergency fund, 48-hour rule…).
 
 **Plan**
+- **Salary split** — divide your monthly salary into percentage buckets, e.g. *Essentials 55% · Guilt free 5% · Emergency fund 10% · Short term 15% · Investment 15%*. Enter the salary once and every bucket shows its amount; the Plan tab then shows how much of each bucket you've actually spent or put aside this month.
+  - Ready-made splits to choose from: Essentials first (55/5/10/15/15), 50/30/20, 70/20/10, pay-yourself-first 80/20, 6 jars, 50/20/20/10 with giving, aggressive saver 50/10/40, debt crusher 50/20/30 — or build your own buckets.
+  - Edit percentages in place; the app tells you when they don't add up to 100%. Each bucket says what counts toward it (needs / wants / savings groups, specific categories, and/or transfers into a savings account).
+  - Rounding to the nearest 1, 5, 10, 50, 100 or 500, and an option to let the largest bucket absorb the difference so the buckets add up to your salary exactly. Split a fixed salary or whatever you actually received this month.
+- **Year budget grid** — plan every expense for all 12 months in one place. Add an expense once (*every month*, a *yearly total* spread evenly, or *pick months* such as an annual insurance) and it fills the whole year. Tap any month to change it, or tap an expense to **add / subtract / set** an amount across any range of months (e.g. rent +5,000 from July). Totals per month and per year, and an *Actual* row so you can see whether you stayed within plan. Start from your last 3 months of real spending, or copy last year.
+- **Year plan & goals** — monthly expenses of 60,000 means you must earn 720,000 a year just to survive; anything above that is a plus. The cost of surviving can be typed, averaged from your real spending, or taken from the exact total of your year grid. Then add goals on top — travel, a party, a gadget, Umrah — each with the money it needs that year and a priority. The app shows what to put aside each month, which goals your income covers (living costs first, then must-haves, nice-to-haves and dreams), and whether you're left over or short.
 - Budgeting styles: 50/30/20, zero-based, envelope, pay-yourself-first.
-- Monthly budgets per category (with a suggestion based on your last 3 months) and savings goals with deadlines.
+- Monthly budgets per category (with a suggestion based on your last 3 months).
 
 **Split bills**
 - Friends and groups (trips, flatmates, office lunch).
@@ -106,6 +112,9 @@ src/
     balances.ts     who-owes-whom per currency + fewest-payments settle-up
     ledger.ts       account balances, monthly summaries, recurring entries
     insights.ts     personalised tips + tips library
+    allocation.ts   salary split: bucket amounts, rounding, planned-vs-actual
+    presets.ts      ready-made salary splits
+    yearplan.ts     year grid operations, cost of surviving, goals waterfall
     merge.ts        record-level merge for multi-device sync
     backup.ts       backup format + AES-256-GCM / scrypt encryption
     currencies.ts   ISO 4217 list with correct decimals

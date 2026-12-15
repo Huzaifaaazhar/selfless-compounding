@@ -7,6 +7,7 @@ import { parseBackup, openBackup, PassphraseRequiredError } from '@/lib/backup';
 import { entriesToCsv } from '@/lib/csv';
 import { today } from '@/lib/dates';
 import { mergeData } from '@/lib/merge';
+import { parseAmount } from '@/lib/money';
 import type { BudgetMethod, ThemePref } from '@/lib/types';
 import { getPassphrase } from '@/services/secrets';
 import { readPickedFile, writeCacheFile } from '@/services/storage';
@@ -74,6 +75,9 @@ export default function More() {
 
       <SectionHeader title="Money" />
       <Card style={{ paddingVertical: space.sm }}>
+        <ListRow icon="chart-donut" title="Salary split" subtitle="Divide your salary into percentage buckets" chevron onPress={() => router.push('/allocation')} />
+        <ListRow icon="flag-checkered" title="Year plan & goals" subtitle="What you need to survive, plus your goals" chevron onPress={() => router.push('/year-plan')} />
+        <ListRow icon="table-edit" title="Year budget grid" subtitle="Plan every expense for all 12 months" chevron onPress={() => router.push('/year-budget')} />
         <ListRow icon="wallet" title="Accounts" subtitle="Cash, bank, cards, wallets" chevron onPress={() => router.push('/accounts')} />
         <ListRow icon="shape" title="Categories" subtitle="Add or edit categories & sub-categories" chevron onPress={() => router.push('/categories')} />
         <ListRow icon="repeat" title="Recurring" subtitle="Salary, rent, internet, subscriptions" chevron onPress={() => router.push('/recurring')} />
@@ -86,6 +90,9 @@ export default function More() {
           <Input value={name} onChangeText={setName} onEndEditing={() => updateSettings({ myName: name.trim() || 'Me' })} onBlur={() => updateSettings({ myName: name.trim() || 'Me' })} />
         </Field>
         <CurrencyField label="Main currency" value={s.baseCurrency} onChange={(cur) => updateSettings({ baseCurrency: cur })} />
+        <Field label="Monthly salary" hint="Used by the salary split and the year plan.">
+          <Input value={s.monthlyIncome ? String(s.monthlyIncome) : ''} keyboardType="decimal-pad" placeholder="e.g. 166993" onChangeText={(v) => updateSettings({ monthlyIncome: parseAmount(v) || undefined })} />
+        </Field>
         <Field label="Budgeting style">
           <Segmented<BudgetMethod>
             value={s.budgetMethod}

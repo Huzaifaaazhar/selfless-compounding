@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import { allocationView } from '@/lib/allocation';
 import { currentMonth, daysInMonth, monthLabel } from '@/lib/dates';
 import { categoryMap, live, summarizeMonth } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
+import { buildYearPlan } from '@/lib/yearplan';
 import { useData, useLedger, useRates } from '@/state/derived';
+import { StackedBar } from '@/ui/charts';
 import { Button, Card, Empty, Icon, IconBubble, ProgressBar, Row, Screen, SectionHeader, T } from '@/ui/components';
 import { space, useTheme } from '@/ui/theme';
 
@@ -32,7 +35,11 @@ export default function Plan() {
   const s = useMemo(() => summarizeMonth(data, entries, month, rates), [data, entries, month, rates]);
   const cats = useMemo(() => categoryMap(data), [data]);
   const budgets = live(data.budgets).sort((a, b) => (cats.get(a.categoryId)?.name ?? '').localeCompare(cats.get(b.categoryId)?.name ?? ''));
-  const goals = live(data.goals);
+  const view = useMemo(() => allocationView(data, entries, month, rates, s.income), [data, entries, month, rates, s.income]);
+  const year = new Date().getFullYear();
+  const yp = useMemo(() => buildYearPlan({ data, entries, rates, year }), [data, entries, rates, year]);
+  const hasYearPlan = yp.survival.yearly > 0 || yp.goals.length > 0;
+  const money = (v: number, compact = false) => formatMoney(v, base, { compact });
   const budgetTotal = budgets.reduce((a, b) => a + b.amount, 0);
   const day = new Date().getDate();
   const dim = daysInMonth(month);
@@ -47,19 +54,21 @@ export default function Plan() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Card onPress={() => router.push('/more')}>
-          <Row between>
-            <T v="label" color={c.primary}>
-              {METHOD_NAME[method]}
+        {!view ? (
+          <Card onPress={() => router.push('/more')}>
+            <Row between>
+              <T v="label" color={c.primary}>
+                {METHOD_NAME[method]}
+              </T>
+              <Icon name="cog" size={16} color={c.textFaint} />
+            </Row>
+            <T v="small" muted>
+              {METHOD_TEXT[method]}
             </T>
-            <Icon name="cog" size={16} color={c.textFaint} />
-          </Row>
-          <T v="small" muted>
-            {METHOD_TEXT[method]}
-          </T>
-        </Card>
+          </Card>
+        ) : null}
 
-        {method === '50-30-20' ? (
+        {method === '50-30-20' && !view ? (
           <>
             <SectionHeader title={`50 / 30 / 20 · ${monthLabel(month, true)}`} />
             <Card style={{ gap: space.md }}>
@@ -117,6 +126,125 @@ export default function Plan() {
           </Card>
         ) : null}
 
+        {view ? (
+          <>
+            <SectionHeader title={`Salary split · ${monthLabel(month, true)}`} action="Edit" onAction={() => router.push('/allocation')} />
+            <Card style={{ gap: space.md }}>
+              <Row between>
+                <T v="small" muted>
+                  {data.allocation?.base === 'actual' ? 'Based on income received this month' : 'Based on your monthly salary'}
+                </T>
+                <T v="h3">{money(view.income)}</T>
+              </Row>
+              {view.income <= 0 ? (
+                <Button title="Enter your salary" kind="secondary" small icon="cash-plus" onPress={() => router.push('/allocation')} />
+              ) : null}
+              <StackedBar segments={view.rows.map((r) => ({ id: r.bucket.id, value: r.planned, color: r.bucket.color }))} height={16} />
+              {view.rows.map((r) => (
+                <View key={r.bucket.id} style={{ gap: 6 }}>
+                  <Row between>
+                    <Row gap={space.sm} style={{ flex: 1 }}>
+                      <IconBubble icon={r.bucket.icon} color={r.bucket.color} size={32} />
+                      <View style={{ flex: 1 }}>
+                        <T bold numberOfLines={1}>
+                          {r.bucket.name}
+                        </T>
+                        <T v="small" faint>
+                          {r.bucket.percent}%
+                        </T>
+                      </View>
+                    </Row>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <T v="money">{money(r.planned)}</T>
+                      <T v="small" muted>
+                        {r.bucket.kind === 'save' ? 'put aside' : 'spent'} {money(r.actual, true)}
+                      </T>
+                    </View>
+                  </Row>
+                  <ProgressBar value={r.ratio} color={r.bucket.kind === 'save' ? (r.ratio >= 1 ? c.good : r.bucket.color) : undefined} />
+                </View>
+              ))}
+              {view.unassigned > 0 ? (
+                <T v="small" faint>
+                  {money(view.unassigned)} of spending this month isn’t in any bucket.
+                </T>
+              ) : null}
+              {Math.abs(view.totalPct - 100) >= 0.001 ? (
+                <T v="small" color={c.danger}>
+                  Your buckets add up to {view.totalPct}%, not 100%.
+                </T>
+              ) : null}
+            </Card>
+          </>
+        ) : (
+          <>
+            <SectionHeader title="Salary split" />
+            <Card>
+              <Empty
+                icon="chart-donut"
+                title="Split your salary into buckets"
+                body="Decide up front how much goes to essentials, fun, emergency fund and investing — e.g. 55 / 5 / 10 / 15 / 15. Pick a ready-made split or build your own."
+                action="Choose a split"
+                onAction={() => router.push('/allocation')}
+              />
+            </Card>
+          </>
+        )}
+
+        <SectionHeader title={`Year plan · ${year}`} action="Open" onAction={() => router.push('/year-plan')} />
+        {hasYearPlan ? (
+          <Card onPress={() => router.push('/year-plan')} style={{ gap: space.md }}>
+            <Row between>
+              <View>
+                <T v="small" muted>
+                  To survive
+                </T>
+                <T v="h2">{money(yp.survival.yearly)}</T>
+                <T v="small" faint>
+                  {money(yp.survival.monthly)} a month
+                </T>
+              </View>
+              {yp.goals.length ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <T v="small" muted>
+                    + {yp.goals.length} goal{yp.goals.length === 1 ? '' : 's'}
+                  </T>
+                  <T v="h2">{money(yp.goalsTotal, true)}</T>
+                  <T v="small" faint>
+                    total {money(yp.totalNeeded, true)}
+                  </T>
+                </View>
+              ) : null}
+            </Row>
+            <StackedBar
+              segments={[{ id: 'survive', value: yp.survival.yearly, color: c.primary }, ...yp.goals.map((g) => ({ id: g.goal.id, value: g.need, color: g.goal.color }))]}
+              marker={yp.expectedYearly > 0 ? { at: yp.expectedYearly, color: c.text } : undefined}
+              height={14}
+            />
+            <T v="small" color={yp.expectedYearly <= 0 ? c.textMuted : yp.surplus >= 0 ? c.good : c.danger}>
+              {yp.expectedYearly <= 0
+                ? 'Add your monthly salary to compare.'
+                : yp.surplus >= 0
+                  ? `${money(yp.surplus)} left over after living costs and goals`
+                  : `${money(-yp.surplus)} short of your income`}
+            </T>
+          </Card>
+        ) : (
+          <Card>
+            <Empty
+              icon="flag-checkered"
+              title="Plan your year"
+              body="Work out what a year of living costs, then add goals on top — travel, a party, a gadget — and see if your income covers it all."
+              action="Start the year plan"
+              onAction={() => router.push('/year-plan')}
+            />
+          </Card>
+        )}
+        <Row>
+          <Button style={{ flex: 1 }} title="Year budget grid" kind="secondary" small icon="table-edit" onPress={() => router.push('/year-budget')} />
+          <Button style={{ flex: 1 }} title="Add a goal" kind="secondary" small icon="flag-plus" onPress={() => router.push({ pathname: '/goal', params: { year: String(year) } })} />
+        </Row>
+
         <SectionHeader title={`Budgets · ${formatMoney(budgetTotal, base, { compact: true })}/month`} action="Add" onAction={() => router.push('/budget')} />
         {budgets.length === 0 ? (
           <Card>
@@ -148,28 +276,6 @@ export default function Plan() {
           })
         )}
 
-        <SectionHeader title="Savings goals" action="Add" onAction={() => router.push('/goal')} />
-        {goals.length === 0 ? (
-          <Card>
-            <Empty icon="flag-checkered" title="No goals yet" body="Emergency fund, new phone, Umrah, wedding… give your savings a name and a date." action="Add a goal" onAction={() => router.push('/goal')} />
-          </Card>
-        ) : (
-          goals.map((g) => (
-            <Card key={g.id} onPress={() => router.push({ pathname: '/goal', params: { id: g.id } })}>
-              <Row between>
-                <T v="h3">{g.name}</T>
-                <T v="small" muted>
-                  {Math.round((g.saved / Math.max(1, g.target)) * 100)}%
-                </T>
-              </Row>
-              <ProgressBar value={g.saved / Math.max(1, g.target)} color={g.color} />
-              <T v="small" muted>
-                {formatMoney(g.saved, g.currency)} of {formatMoney(g.target, g.currency)}
-                {g.deadline ? ` · by ${g.deadline}` : ''}
-              </T>
-            </Card>
-          ))
-        )}
         <Button title="See all money tips" kind="ghost" icon="lightbulb-on" onPress={() => router.push('/tips')} />
       </Screen>
     </View>

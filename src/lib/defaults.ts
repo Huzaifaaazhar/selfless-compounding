@@ -3,7 +3,7 @@
  * (`cat:food`, `cat:food:milk`) so two phones that both start fresh and are
  * later synced end up with one copy of each default category, not two.
  */
-import type { Account, AppData, BudgetGroup, Category, CategoryKind, CurrencyCode, Settings, Unit } from './types';
+import type { Account, AllocationPlan, AppData, BudgetGroup, Category, CategoryKind, CurrencyCode, Settings, Unit } from './types';
 
 type SubSpec = string | [name: string, unit?: Unit];
 
@@ -213,7 +213,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     icon: 'piggy-bank',
     color: '#2E9E5B',
     group: 'savings',
-    subs: ['Savings deposit', 'Committee (BC)', 'Stocks', 'Mutual funds', ['Gold', 'g'], 'Crypto', 'Emergency fund'],
+    subs: ['Savings deposit', 'Short-term savings', 'Committee (BC)', 'Stocks', 'Mutual funds', ['Gold', 'g'], 'Crypto', 'Emergency fund'],
   },
   {
     key: 'fees',
@@ -327,6 +327,7 @@ export function createInitialData(baseCurrency: CurrencyCode, datasetId: string,
     groups: [],
     splits: [],
     settlements: [],
+    planLines: [],
   };
 }
 
@@ -343,3 +344,21 @@ export const UNITS: { value: Unit; label: string }[] = [
 export function unitLabel(u?: Unit): string {
   return UNITS.find((x) => x.value === u)?.label ?? '';
 }
+
+/**
+ * Adds any default categories that are missing (e.g. ones introduced by an app
+ * update). They get `updatedAt: 0`, so a copy from another phone always wins,
+ * and ones the user deleted (kept as tombstones) are never brought back.
+ */
+export function ensureDefaultCategories(data: AppData): AppData {
+  const have = new Set(data.categories.map((c) => c.id));
+  const missing = buildDefaultCategories(0).filter((c) => !have.has(c.id));
+  return missing.length ? { ...data, categories: [...data.categories, ...missing] } : data;
+}
+
+export const DEFAULT_ALLOCATION: Omit<AllocationPlan, 'updatedAt'> = {
+  base: 'salary',
+  rounding: 1,
+  absorb: true,
+  buckets: [],
+};

@@ -3,10 +3,12 @@
  * library of general money tips. Nothing here leaves the phone.
  */
 import { pairwiseWithMe } from './balances';
+import { allocationView } from './allocation';
 import { addMonths, daysInMonth, diffDays, monthKey, parseISODate, today } from './dates';
 import { categoryMap, live, monthlyEquivalent, rootCategory, type LedgerEntry, type MonthSummary } from './ledger';
 import { convert, formatMoney } from './money';
 import { ME, type AppData, type ID, type RatesSnapshot, type Unit } from './types';
+import { buildYearPlan } from './yearplan';
 
 export type TipTone = 'good' | 'warn' | 'alert' | 'info';
 
@@ -274,6 +276,39 @@ export function personalTips(args: {
       title: `Spent ${pct((1 - thisMonth.expense / lastMonth.expense) * 100)} less than ${addMonths(month, -1)}`,
       body: 'Nice work — keep the habit going.',
     });
+  }
+
+  // 12. Salary split buckets
+  const view = allocationView(data, entries, month, rates, thisMonth.income);
+  if (view) {
+    for (const r of view.rows) {
+      if (r.planned <= 0) continue;
+      const name = r.bucket.name;
+      if (r.bucket.kind === 'spend') {
+        if (r.ratio >= 1) {
+          tips.push({ id: `alloc-over-${r.bucket.id}`, tone: 'alert', icon: 'alert-octagon', title: `${name} is used up`, body: `You've spent ${money(r.actual)} of the ${money(r.planned)} set aside for ${name.toLowerCase()} (${pct(r.ratio * 100)}).` });
+        } else if (r.ratio >= 0.8) {
+          tips.push({ id: `alloc-warn-${r.bucket.id}`, tone: 'warn', icon: 'alert', title: `${name} is at ${pct(r.ratio * 100)}`, body: `${money(r.planned - r.actual)} left of ${money(r.planned)} for the rest of the month.` });
+        }
+      } else if (isCurrent && dayOfMonth >= 20 && r.ratio < 0.5) {
+        tips.push({ id: `alloc-behind-${r.bucket.id}`, tone: 'info', icon: 'piggy-bank', title: `${name} is behind`, body: `Only ${money(r.actual)} of ${money(r.planned)} has gone to ${name.toLowerCase()} this month. Move it before it gets spent.` });
+      }
+    }
+  }
+
+  // 13. Year plan: does income cover living costs and the year's goals?
+  if (isCurrent) {
+    const year = Number(todayStr.slice(0, 4));
+    const yp = buildYearPlan({ data, entries, rates, year, todayStr });
+    if (yp.survival.yearly > 0 && yp.expectedYearly > 0) {
+      if (!yp.survivalCovered) {
+        tips.push({ id: 'year-survival', tone: 'alert', icon: 'scale-unbalanced', title: "Income doesn't cover living costs", body: `A year of living costs is ${money(yp.survival.yearly)} but expected income is ${money(yp.expectedYearly)}.` });
+      } else if (yp.goals.length && yp.surplus < 0) {
+        tips.push({ id: 'year-goals', tone: 'warn', icon: 'flag-checkered', title: `Your ${year} goals need more than your income allows`, body: `${money(-yp.surplus)} short — about ${money(-yp.surplus / 12)} more a month, or trim or reprioritise a goal.` });
+      } else if (yp.goals.length) {
+        tips.push({ id: 'year-ok', tone: 'good', icon: 'flag-checkered', title: `Income covers living costs and all ${yp.goals.length} goals`, body: `${money(yp.surplus)} to spare across ${year}.` });
+      }
+    }
   }
 
   const order: Record<TipTone, number> = { alert: 0, warn: 1, good: 2, info: 3 };

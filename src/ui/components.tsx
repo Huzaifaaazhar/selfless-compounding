@@ -319,7 +319,7 @@ export function Input(props: TextInputProps & { big?: boolean; prefix?: string; 
       <TextInput
         placeholderTextColor={c.textFaint}
         {...rest}
-        style={[{ flex: 1, color: c.text, fontSize: big ? 28 : 16, fontWeight: big ? '700' : '400', paddingVertical: big ? 10 : 12 }, style]}
+        style={[{ flex: 1, minWidth: 0, color: c.text, fontSize: big ? 28 : 16, fontWeight: big ? '700' : '400', paddingVertical: big ? 10 : 12 }, style]}
       />
       {suffix}
     </View>
