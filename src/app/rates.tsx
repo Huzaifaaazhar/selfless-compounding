@@ -96,7 +96,7 @@ export default function RatesScreen() {
   };
 
   return (
-    <Screen>
+    <Screen title="Exchange rates">
       <Card style={{ gap: space.md }}>
         <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
           <IconBubble icon={raw?.source === 'online' ? 'cloud-check' : 'cellphone-check'} color={c.primary} size={40} />

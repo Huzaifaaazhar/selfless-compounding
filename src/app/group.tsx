@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { netBalances, simplifyDebts } from '@/lib/balances';
 import { friendlyDate } from '@/lib/dates';
@@ -32,7 +32,12 @@ export default function GroupScreen() {
     return { splits, transfers: simplifyDebts(nb), balances: nb };
   }, [data.splits, data.settlements, id]);
 
-  if (!group) return <Screen><Empty icon="account-multiple-remove" title="Group not found" /></Screen>;
+  if (!group)
+    return (
+      <Screen>
+        <Empty icon="account-multiple-remove" title="Group not found" />
+      </Screen>
+    );
 
   const toggleMember = (pid: string) => {
     const memberIds = group.memberIds.includes(pid) ? group.memberIds.filter((x) => x !== pid) : [...group.memberIds, pid];
@@ -42,27 +47,25 @@ export default function GroupScreen() {
   const total = splits.reduce((a, s) => a + (s.currency === group.currency ? computeSplitExpense(s).total : 0), 0);
 
   return (
-    <Screen footer={<Button title="Split a bill in this group" icon="receipt" onPress={() => router.push({ pathname: '/split-bill', params: { groupId: group.id } })} />}>
-      <Stack.Screen
-        options={{
-          title: group.name,
-          headerRight: () => (
-            <Row gap={0}>
-              <IconButton icon="pencil" onPress={() => setEditing(!editing)} />
-              <IconButton
-                icon="trash-can-outline"
-                color={c.danger}
-                onPress={() =>
-                  confirm('Delete group?', 'Bills in this group are kept, just ungrouped.', () => {
-                    remove('groups', group.id);
-                    router.back();
-                  })
-                }
-              />
-            </Row>
-          ),
-        }}
-      />
+    <Screen
+      title={group.name}
+      right={
+        <Row gap={0}>
+          <IconButton icon="pencil" onPress={() => setEditing(!editing)} />
+          <IconButton
+            icon="trash-can-outline"
+            color={c.danger}
+            onPress={() =>
+              confirm('Delete group?', 'Bills in this group are kept, just ungrouped.', () => {
+                remove('groups', group.id);
+                router.back();
+              })
+            }
+          />
+        </Row>
+      }
+      footer={<Button title="Split a bill in this group" icon="receipt" onPress={() => router.push({ pathname: '/split-bill', params: { groupId: group.id } })} />}
+    >
       {editing ? (
         <Card>
           <Field label="Group name">
@@ -94,7 +97,14 @@ export default function GroupScreen() {
               iconColor={t.toId === ME ? c.income : t.fromId === ME ? c.expense : c.info}
               title={`${name(t.fromId)} → ${name(t.toId)}`}
               subtitle={formatMoney(t.amount, t.currency)}
-              right={<Button title="Record" small kind="secondary" onPress={() => router.push({ pathname: '/settle', params: { from: t.fromId, to: t.toId, amount: String(t.amount), currency: t.currency, groupId: group.id } })} />}
+              right={
+                <Button
+                  title="Record"
+                  small
+                  kind="secondary"
+                  onPress={() => router.push({ pathname: '/settle', params: { from: t.fromId, to: t.toId, amount: String(t.amount), currency: t.currency, groupId: group.id } })}
+                />
+              }
             />
           ))
         ) : (

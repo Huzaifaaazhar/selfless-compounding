@@ -53,7 +53,7 @@ export default function YearBudget() {
   const sheetLine = lines.find((l) => l.id === lineSel);
 
   return (
-    <Screen>
+    <Screen title="Year budget">
       <Card>
         <Row between>
           <Row gap={0}>

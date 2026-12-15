@@ -14,6 +14,7 @@
     "rates": "node scripts/update-rates.mjs"
   },
   "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",

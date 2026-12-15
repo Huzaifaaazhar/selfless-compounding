@@ -16,7 +16,7 @@ const POINTS: [string, string, string][] = [
 export default function Privacy() {
   const { c } = useTheme();
   return (
-    <Screen>
+    <Screen title="Privacy">
       <T muted>Short version: your money data never leaves your control.</T>
       {POINTS.map(([icon, title, body]) => (
         <Card key={title}>

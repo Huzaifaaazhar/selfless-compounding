@@ -17,7 +17,7 @@ export default function RecurringScreen() {
   const monthlyIn = rules.filter((r) => r.kind === 'income' && !r.paused).reduce((a, r) => a + (convert(monthlyEquivalent(r), r.currency, base, rates) ?? 0), 0);
 
   return (
-    <Screen footer={<Button title="Add recurring entry" icon="plus" onPress={() => router.push('/recurring-edit')} />}>
+    <Screen title="Recurring" footer={<Button title="Add recurring entry" icon="plus" onPress={() => router.push('/recurring-edit')} />}>
       <Row gap={space.md}>
         <Card style={{ flex: 1 }}>
           <T v="small" muted>

@@ -1,3 +1,4 @@
+import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -11,12 +12,14 @@ export default function RootLayout() {
   const init = useStore((s) => s.init);
   const onboarded = useStore((s) => s.data.settings.onboarded);
   const { c, dark } = useTheme();
+  // The display font ships inside the app, so this never waits on the network.
+  const [fontsLoaded, fontError] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
 
   useEffect(() => {
     init();
   }, [init]);
 
-  if (!ready) {
+  if (!ready || (!fontsLoaded && !fontError)) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
         <ActivityIndicator color={c.primary} />
@@ -24,7 +27,7 @@ export default function RootLayout() {
     );
   }
 
-  const modal = { presentation: 'modal' as const };
+  const modal = { presentation: 'modal' as const, animation: 'slide_from_bottom' as const };
 
   return (
     <SafeAreaProvider>
@@ -36,6 +39,9 @@ export default function RootLayout() {
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.bg },
           headerBackButtonDisplayMode: 'minimal',
+          // Swipe back from anywhere on iOS; other platforms use the same gesture drawn in `Screen`.
+          fullScreenGestureEnabled: true,
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Protected guard={!onboarded}>
@@ -46,26 +52,26 @@ export default function RootLayout() {
           <Stack.Screen name="transaction" options={{ ...modal, title: 'Entry' }} />
           <Stack.Screen name="split-bill" options={{ ...modal, title: 'Split a bill' }} />
           <Stack.Screen name="settle" options={{ ...modal, title: 'Settle up' }} />
-          <Stack.Screen name="person" options={{ title: 'Friend' }} />
-          <Stack.Screen name="group" options={{ title: 'Group' }} />
-          <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
+          <Stack.Screen name="person" options={{ headerShown: false }} />
+          <Stack.Screen name="group" options={{ headerShown: false }} />
+          <Stack.Screen name="accounts" options={{ headerShown: false }} />
           <Stack.Screen name="account" options={{ ...modal, title: 'Account' }} />
-          <Stack.Screen name="categories" options={{ title: 'Categories' }} />
+          <Stack.Screen name="categories" options={{ headerShown: false }} />
           <Stack.Screen name="category" options={{ ...modal, title: 'Category' }} />
           <Stack.Screen name="budget" options={{ ...modal, title: 'Budget' }} />
           <Stack.Screen name="goal" options={{ ...modal, title: 'Goal' }} />
-          <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
+          <Stack.Screen name="recurring" options={{ headerShown: false }} />
           <Stack.Screen name="recurring-edit" options={{ ...modal, title: 'Recurring entry' }} />
-          <Stack.Screen name="sync" options={{ title: 'Backup & sync' }} />
-          <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
-          <Stack.Screen name="tips" options={{ title: 'Money tips' }} />
-          <Stack.Screen name="allocation" options={{ title: 'Salary split' }} />
+          <Stack.Screen name="sync" options={{ headerShown: false }} />
+          <Stack.Screen name="privacy" options={{ headerShown: false }} />
+          <Stack.Screen name="tips" options={{ headerShown: false }} />
+          <Stack.Screen name="allocation" options={{ headerShown: false }} />
           <Stack.Screen name="bucket" options={{ ...modal, title: 'Bucket' }} />
-          <Stack.Screen name="year-plan" options={{ title: 'Year plan' }} />
-          <Stack.Screen name="year-budget" options={{ title: 'Year budget' }} />
+          <Stack.Screen name="year-plan" options={{ headerShown: false }} />
+          <Stack.Screen name="year-budget" options={{ headerShown: false }} />
           <Stack.Screen name="plan-line" options={{ ...modal, title: 'Expense' }} />
-          <Stack.Screen name="rates" options={{ title: 'Exchange rates' }} />
-          <Stack.Screen name="subscriptions" options={{ title: 'Subscriptions' }} />
+          <Stack.Screen name="rates" options={{ headerShown: false }} />
+          <Stack.Screen name="subscriptions" options={{ headerShown: false }} />
           <Stack.Screen name="subscription" options={{ ...modal, title: 'Subscription' }} />
         </Stack.Protected>
       </Stack>

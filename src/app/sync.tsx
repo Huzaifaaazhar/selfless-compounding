@@ -85,7 +85,7 @@ export default function SyncScreen() {
   const statusColor = sync.status === 'error' || sync.status === 'needs-passphrase' ? c.warn : sync.user ? c.primary : c.textFaint;
 
   return (
-    <Screen>
+    <Screen title="Backup & sync">
       <Card>
         <Row gap={space.md}>
           <IconBubble icon={sync.user ? 'cloud-check' : 'cloud-off-outline'} color={statusColor} size={44} />

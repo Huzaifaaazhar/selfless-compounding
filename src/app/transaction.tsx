@@ -275,7 +275,7 @@ export default function TransactionScreen() {
       ) : null}
       {existing?.recurringId ? (
         <T v="small" faint style={{ marginTop: space.sm }}>
-          Created by a recurring rule. Edit the rule under More › Recurring.
+          Created by a recurring rule. Edit the rule from the menu › Recurring.
         </T>
       ) : null}
     </Screen>

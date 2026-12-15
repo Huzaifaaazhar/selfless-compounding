@@ -24,7 +24,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIM_OPACITY, DURATION, MIN_TARGET, rubberBand, shouldDismiss } from '@/lib/motion';
 import { formatMoney } from '@/lib/money';
 import { FieldIdProvider, FocusStage, MorphIcon, Press, Pulse, Collapse, useDimmed, useFocusStage, useReduceMotion, useStableId } from './motion';
-import { radius, space, useTheme } from './theme';
+import { BackButton, HeaderBar, LargeTitle, MenuButton, TabbedContext, useHeaderInset, useScrollHeader, useSwipeBack, useTabSpace } from './chrome';
+import { font, radius, space, useTheme } from './theme';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -62,18 +63,24 @@ export function T({
 }) {
   const { c } = useTheme();
   const base: TextStyle = {
-    h1: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
-    h2: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2 },
+    h1: { fontSize: 34, fontFamily: font.displayHeavy, letterSpacing: -1.2, lineHeight: 38 },
+    h2: { fontSize: 22, fontFamily: font.display, letterSpacing: -0.5 },
     h3: { fontSize: 16, fontWeight: '600' },
     body: { fontSize: 15 },
     small: { fontSize: 13 },
-    label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.4, textTransform: 'uppercase' },
+    label: { fontSize: 14, fontFamily: font.displayMedium, letterSpacing: -0.1 },
     money: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   }[v] as TextStyle;
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[base, { color: color ?? (faint ? c.textFaint : muted ? c.textMuted : c.text) }, center && { textAlign: 'center' }, bold && { fontWeight: '700' }, style]}
+      style={[
+        base,
+        { color: color ?? (faint ? c.textFaint : muted ? c.textMuted : c.text) },
+        center && { textAlign: 'center' },
+        bold && !base.fontFamily && { fontWeight: '700' },
+        style,
+      ]}
     >
       {children}
     </Text>
@@ -126,33 +133,55 @@ export function Screen({
   padded = true,
   footer,
   contentStyle,
+  title,
+  subtitle,
+  right,
 }: {
   children: ReactNode;
   scroll?: boolean;
   padded?: boolean;
   footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  /** A large title that collapses into the bar as you scroll. Without one the screen has no header of its own. */
+  title?: string;
+  subtitle?: string;
+  right?: ReactNode;
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const tabbed = useContext(TabbedContext);
+  const tabSpace = useTabSpace();
+  const header = useScrollHeader();
+  const headerInset = useHeaderInset();
   const pad = padded ? space.lg : 0;
-  return (
+  // Pushed screens can be dragged away to the right from anywhere (iOS does it natively).
+  const swipeBack = useSwipeBack(!!title && !tabbed && Platform.OS !== 'ios');
+  const titled = !!title;
+  const bottomPad = pad + (footer ? 96 : 32) + tabSpace;
+  const body = (
     <FocusStage>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {scroll ? (
-          <ScrollView
+          <Animated.ScrollView
             keyboardShouldPersistTaps="handled"
             // Rubber band past the edge, the same on both platforms.
             bounces
             alwaysBounceVertical
             overScrollMode="always"
-            contentContainerStyle={[{ padding: pad, paddingBottom: pad + (footer ? 96 : 32), gap: space.md }, contentStyle]}
+            onScroll={titled ? header.onScroll : undefined}
+            scrollEventThrottle={16}
+            contentContainerStyle={[{ padding: pad, paddingTop: pad + (titled ? headerInset : 0), paddingBottom: bottomPad, gap: space.md }, contentStyle]}
           >
+            {titled ? <LargeTitle y={header.y} title={title} subtitle={subtitle} /> : null}
             {children}
-          </ScrollView>
+          </Animated.ScrollView>
         ) : (
-          <View style={[{ flex: 1, padding: pad }, contentStyle]}>{children}</View>
+          <View style={[{ flex: 1, padding: pad, paddingTop: pad + (titled ? headerInset : 0) }, contentStyle]}>
+            {titled ? <LargeTitle y={header.y} title={title} subtitle={subtitle} /> : null}
+            {children}
+          </View>
         )}
+        {titled ? <HeaderBar y={header.y} title={title} left={tabbed ? <MenuButton /> : <BackButton />} right={right} /> : null}
         {footer ? (
           <View
             style={{
@@ -173,14 +202,17 @@ export function Screen({
       </View>
     </FocusStage>
   );
+  if (!titled || tabbed || Platform.OS === 'ios') return body;
+  return (
+    <Animated.View style={[{ flex: 1, backgroundColor: c.bg }, swipeBack.style]} {...swipeBack.panHandlers}>
+      {body}
+    </Animated.View>
+  );
 }
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
   const { c } = useTheme();
-  const s: StyleProp<ViewStyle> = [
-    { backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: space.sm },
-    style,
-  ];
+  const s: StyleProp<ViewStyle> = [{ backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm }, style];
   if (onPress) {
     return (
       <Press onPress={onPress} style={s} scaleTo={0.985} dimTo={0.92}>
@@ -251,7 +283,7 @@ export function Button({
       style={[
         {
           backgroundColor: bg,
-          borderRadius: radius.md,
+          borderRadius: radius.pill,
           // Fitts: every button is at least 44 points tall, the main ones 52.
           minHeight: small ? MIN_TARGET : 52,
           paddingHorizontal: small ? 14 : 20,
@@ -513,7 +545,7 @@ export function ListRow({
 
 export function IconBubble({ icon, color, size = 38 }: { icon: string; color: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color + '22', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size * 0.34, backgroundColor: color + '24', alignItems: 'center', justifyContent: 'center' }}>
       <MorphIcon name={icon} size={size * 0.5} color={color} />
     </View>
   );
@@ -582,7 +614,7 @@ export function Fab({ icon = 'plus', onPress, label }: { icon?: string; onPress:
         minWidth: 60,
         paddingHorizontal: label ? 22 : 0,
         borderRadius: 30,
-        backgroundColor: c.primary,
+        backgroundColor: c.accent,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
@@ -594,9 +626,9 @@ export function Fab({ icon = 'plus', onPress, label }: { icon?: string; onPress:
         shadowOffset: { width: 0, height: 3 },
       }}
     >
-      <MorphIcon name={icon} size={26} color={c.primaryText} />
+      <MorphIcon name={icon} size={26} color={c.accentText} />
       {label ? (
-        <T v="h3" color={c.primaryText}>
+        <T v="h3" color={c.accentText}>
           {label}
         </T>
       ) : null}

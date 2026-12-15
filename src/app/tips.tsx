@@ -27,7 +27,7 @@ export default function Tips() {
     [data, entries, month, rates],
   );
   return (
-    <Screen>
+    <Screen title="Money tips">
       <SectionHeader title="Based on your numbers" />
       {tips.length ? (
         tips.map((t) => <TipCard key={t.id} tip={t} />)

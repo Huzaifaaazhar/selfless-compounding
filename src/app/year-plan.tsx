@@ -60,7 +60,7 @@ export default function YearPlanScreen() {
   const segments = [{ id: 'survive', value: plan.survival.yearly, color: c.primary }, ...plan.goals.map((g) => ({ id: g.goal.id, value: g.need, color: g.goal.color }))];
 
   return (
-    <Screen>
+    <Screen title="Year plan">
       <Row between>
         <Row gap={0}>
           <IconButton icon="chevron-left" onPress={() => setYear(year - 1)} label="Previous year" />

@@ -75,7 +75,7 @@ export default function SubscriptionsScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen title="Subscriptions">
         <Card>
           <Row between style={{ alignItems: 'flex-start' }}>
             <View>

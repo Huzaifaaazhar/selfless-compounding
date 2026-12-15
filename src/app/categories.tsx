@@ -16,7 +16,7 @@ export default function CategoriesScreen() {
   const list = parents.filter((p) => p.kind === kind);
 
   return (
-    <Screen footer={<Button title={`New ${kind} category`} icon="plus" onPress={() => router.push({ pathname: '/category', params: { kind } })} />}>
+    <Screen title="Categories" footer={<Button title={`New ${kind} category`} icon="plus" onPress={() => router.push({ pathname: '/category', params: { kind } })} />}>
       <Segmented
         value={kind}
         onChange={setKind}

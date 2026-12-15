@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { Animated, FlatList, View } from 'react-native';
 import { addMonths, currentMonth, friendlyDate, monthKey, monthLabel } from '@/lib/dates';
 import { categoryLabel, rootCategory, type LedgerEntry } from '@/lib/ledger';
 import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useBase, useCategories, useLedger, useRates } from '@/state/derived';
-import { Chip, Empty, ExpandGroup, IconButton, Input, Row, SelectSheet, T } from '@/ui/components';
+import { Chip, Empty, ExpandGroup, IconButton, Row, SelectSheet, T } from '@/ui/components';
+import { BottomSearch, HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHeader, useTabSpace } from '@/ui/chrome';
 import { EntryRow } from '@/ui/EntryRow';
 import { ExpandingFab } from '@/ui/ExpandingFab';
 import { useQuickActions } from '@/ui/useQuickActions';
@@ -74,117 +75,127 @@ export default function Activity() {
   const cat = categoryId ? catMap.get(categoryId) : undefined;
   const acct = accountId ? accountMap.get(accountId) : undefined;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
-        <Input
-          placeholder="Search notes, categories, amounts…"
-          value={q}
-          onChangeText={setQ}
-          autoCorrect={false}
-          suffix={q ? <IconButton icon="close" size={18} onPress={() => setQ('')} /> : undefined}
-        />
-        <Row between>
-          <Row gap={0}>
-            <IconButton icon="chevron-left" label="Previous month" onPress={() => setMonth(month === 'all' ? currentMonth() : addMonths(month, -1))} />
-            <Chip label={month === 'all' ? 'All time' : monthLabel(month, true)} active onPress={() => setMonth(month === 'all' ? currentMonth() : 'all')} />
-            <IconButton icon="chevron-right" label="Next month" onPress={() => month !== 'all' && month < currentMonth() && setMonth(addMonths(month, 1))} />
-          </Row>
-          <View style={{ alignItems: 'flex-end' }}>
-            <T v="small" color={c.income}>
-              +{formatMoney(totals.inc, base, { compact: true })}
-            </T>
-            <T v="small" color={c.expense}>
-              −{formatMoney(totals.exp, base, { compact: true })}
-            </T>
-          </View>
+  const header = useScrollHeader();
+  const headerInset = useHeaderInset();
+  const tabSpace = useTabSpace();
+
+  // Everything above the list scrolls away with the title; the search stays under the thumb.
+  const listHeader = (
+    <View style={{ gap: space.sm, paddingBottom: space.sm }}>
+      <LargeTitle y={header.y} title="Activity" subtitle={`${rows.filter((r) => r.type === 'entry').length} entries`} />
+      <Row between>
+        <Row gap={0}>
+          <IconButton icon="chevron-left" label="Previous month" onPress={() => setMonth(month === 'all' ? currentMonth() : addMonths(month, -1))} />
+          <Chip label={month === 'all' ? 'All time' : monthLabel(month, true)} active onPress={() => setMonth(month === 'all' ? currentMonth() : 'all')} />
+          <IconButton icon="chevron-right" label="Next month" onPress={() => month !== 'all' && month < currentMonth() && setMonth(addMonths(month, 1))} />
         </Row>
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={[
-            { key: 'all', label: 'All' },
-            { key: 'expense', label: 'Expenses' },
-            { key: 'income', label: 'Income' },
-            { key: 'transfer', label: 'Transfers' },
-            { key: 'split', label: 'Split shares' },
-            { key: 'category', label: cat ? cat.name : 'Category' },
-            { key: 'account', label: acct ? acct.name : 'Account' },
-          ]}
-          contentContainerStyle={{ gap: space.sm }}
-          renderItem={({ item }) => {
-            if (item.key === 'category') return <Chip label={item.label} icon="shape" active={!!cat} onPress={() => (cat ? setCategoryId(undefined) : setSheet('category'))} />;
-            if (item.key === 'account') return <Chip label={item.label} icon="wallet" active={!!acct} onPress={() => (acct ? setAccountId(undefined) : setSheet('account'))} />;
-            return <Chip label={item.label} active={kind === item.key} onPress={() => setKind(item.key as KindFilter)} />;
-          }}
-        />
-      </View>
-
-      <ExpandGroup onExpandedChange={setRowOpen}>
-        <FlatList
-          data={rows}
-          keyExtractor={(r) => (r.type === 'header' ? `h:${r.date}` : r.e.id)}
-          contentContainerStyle={{
-            paddingHorizontal: space.lg,
-            paddingBottom: 110,
-          }}
-          ListEmptyComponent={
-            <Empty
-              icon="text-search"
-              title={entries.length ? 'No matching entries' : 'Nothing recorded yet'}
-              body={entries.length ? 'Try another month or clear filters.' : 'Tap + to add your first entry.'}
-            />
-          }
-          renderItem={({ item }) => {
-            if (item.type === 'header') {
-              return (
-                <Row between style={{ paddingTop: space.md, paddingBottom: 4 }}>
-                  <T v="label" muted>
-                    {friendlyDate(item.date)}
-                  </T>
-                  {item.total > 0 ? (
-                    <T v="small" faint>
-                      −{formatMoney(item.total, base, { compact: true })}
-                    </T>
-                  ) : null}
-                </Row>
-              );
-            }
-            return <EntryRow e={item.e} />;
-          }}
-        />
-      </ExpandGroup>
-
-      <SelectSheet
-        visible={sheet === 'category'}
-        onClose={() => setSheet(null)}
-        title="Filter by category"
-        searchable
-        options={parents.map((p) => ({
-          value: p.id,
-          label: p.name,
-          icon: p.icon,
-          color: p.color,
-          subtitle: p.kind === 'income' ? 'Income' : undefined,
-        }))}
-        value={categoryId}
-        onSelect={setCategoryId}
+        <View style={{ alignItems: 'flex-end' }}>
+          <T v="small" color={c.income}>
+            +{formatMoney(totals.inc, base, { compact: true })}
+          </T>
+          <T v="small" color={c.expense}>
+            −{formatMoney(totals.exp, base, { compact: true })}
+          </T>
+        </View>
+      </Row>
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={[
+          { key: 'all', label: 'All' },
+          { key: 'expense', label: 'Expenses' },
+          { key: 'income', label: 'Income' },
+          { key: 'transfer', label: 'Transfers' },
+          { key: 'split', label: 'Split shares' },
+          { key: 'category', label: cat ? cat.name : 'Category' },
+          { key: 'account', label: acct ? acct.name : 'Account' },
+        ]}
+        contentContainerStyle={{ gap: space.sm }}
+        renderItem={({ item }) => {
+          if (item.key === 'category') return <Chip label={item.label} icon="shape" active={!!cat} onPress={() => (cat ? setCategoryId(undefined) : setSheet('category'))} />;
+          if (item.key === 'account') return <Chip label={item.label} icon="wallet" active={!!acct} onPress={() => (acct ? setAccountId(undefined) : setSheet('account'))} />;
+          return <Chip label={item.label} active={kind === item.key} onPress={() => setKind(item.key as KindFilter)} />;
+        }}
       />
-      <SelectSheet
-        visible={sheet === 'account'}
-        onClose={() => setSheet(null)}
-        title="Filter by account"
-        options={accounts.map((a) => ({
-          value: a.id,
-          label: a.name,
-          subtitle: a.currency,
-          color: a.color,
-          icon: 'wallet',
-        }))}
-        value={accountId}
-        onSelect={setAccountId}
-      />
-      <ExpandingFab actions={actions} hidden={rowOpen} />
     </View>
+  );
+
+  return (
+    <TabPage index={1}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <ExpandGroup onExpandedChange={setRowOpen}>
+          <Animated.FlatList
+            data={rows}
+            onScroll={header.onScroll}
+            scrollEventThrottle={16}
+            ListHeaderComponent={listHeader}
+            keyboardShouldPersistTaps="handled"
+            keyExtractor={(r) => (r.type === 'header' ? `h:${r.date}` : r.e.id)}
+            contentContainerStyle={{
+              paddingHorizontal: space.lg,
+              paddingTop: headerInset + space.sm,
+              paddingBottom: tabSpace + 72,
+            }}
+            ListEmptyComponent={
+              <Empty
+                icon="text-search"
+                title={entries.length ? 'No matching entries' : 'Nothing recorded yet'}
+                body={entries.length ? 'Try another month or clear filters.' : 'Tap + to add your first entry.'}
+              />
+            }
+            renderItem={({ item }) => {
+              if (item.type === 'header') {
+                return (
+                  <Row between style={{ paddingTop: space.md, paddingBottom: 4 }}>
+                    <T v="label" muted>
+                      {friendlyDate(item.date)}
+                    </T>
+                    {item.total > 0 ? (
+                      <T v="small" faint>
+                        −{formatMoney(item.total, base, { compact: true })}
+                      </T>
+                    ) : null}
+                  </Row>
+                );
+              }
+              return <EntryRow e={item.e} />;
+            }}
+          />
+        </ExpandGroup>
+
+        <SelectSheet
+          visible={sheet === 'category'}
+          onClose={() => setSheet(null)}
+          title="Filter by category"
+          searchable
+          options={parents.map((p) => ({
+            value: p.id,
+            label: p.name,
+            icon: p.icon,
+            color: p.color,
+            subtitle: p.kind === 'income' ? 'Income' : undefined,
+          }))}
+          value={categoryId}
+          onSelect={setCategoryId}
+        />
+        <SelectSheet
+          visible={sheet === 'account'}
+          onClose={() => setSheet(null)}
+          title="Filter by account"
+          options={accounts.map((a) => ({
+            value: a.id,
+            label: a.name,
+            subtitle: a.currency,
+            color: a.color,
+            icon: 'wallet',
+          }))}
+          value={accountId}
+          onSelect={setAccountId}
+        />
+        <HeaderBar y={header.y} title="Activity" left={<MenuButton />} />
+        <BottomSearch value={q} onChangeText={setQ} placeholder="Search entries" rightInset={64} />
+        <ExpandingFab actions={actions} hidden={rowOpen} iconOnly />
+      </View>
+    </TabPage>
   );
 }

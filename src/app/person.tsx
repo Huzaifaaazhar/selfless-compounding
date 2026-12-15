@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Share } from 'react-native';
 import { friendlyDate } from '@/lib/dates';
@@ -55,7 +55,12 @@ export default function PersonScreen() {
     return items.sort((a, b) => (a.date < b.date ? 1 : -1));
   }, [data.splits, data.settlements, id, name]);
 
-  if (!person) return <Screen><Empty icon="account-question" title="Friend not found" /></Screen>;
+  if (!person)
+    return (
+      <Screen>
+        <Empty icon="account-question" title="Friend not found" />
+      </Screen>
+    );
 
   const remind = () => {
     if (!bal) return;
@@ -65,28 +70,25 @@ export default function PersonScreen() {
   };
 
   return (
-    <Screen>
-      <Stack.Screen
-        options={{
-          title: person.name,
-          headerRight: () => (
-            <Row gap={0}>
-              <IconButton icon="pencil" onPress={() => setEditing(!editing)} label="Rename" />
-              <IconButton
-                icon="trash-can-outline"
-                color={c.danger}
-                label="Delete friend"
-                onPress={() =>
-                  confirm('Remove friend?', bal ? 'You still have an open balance. Shared bills stay in your history.' : 'Shared bills stay in your history.', () => {
-                    remove('people', person.id);
-                    router.back();
-                  })
-                }
-              />
-            </Row>
-          ),
-        }}
-      />
+    <Screen
+      title={person.name}
+      right={
+        <Row gap={0}>
+          <IconButton icon="pencil" onPress={() => setEditing(!editing)} label="Rename" />
+          <IconButton
+            icon="trash-can-outline"
+            color={c.danger}
+            label="Delete friend"
+            onPress={() =>
+              confirm('Remove friend?', bal ? 'You still have an open balance. Shared bills stay in your history.' : 'Shared bills stay in your history.', () => {
+                remove('people', person.id);
+                router.back();
+              })
+            }
+          />
+        </Row>
+      }
+    >
       {editing ? (
         <Field label="Name">
           <Row>
@@ -125,7 +127,9 @@ export default function PersonScreen() {
                 small
                 icon="cash-check"
                 title={`Settle ${cur}`}
-                onPress={() => router.push({ pathname: '/settle', params: { from: v > 0 ? person.id : ME, to: v > 0 ? ME : person.id, amount: String(Math.abs(v)), currency: cur } })}
+                onPress={() =>
+                  router.push({ pathname: '/settle', params: { from: v > 0 ? person.id : ME, to: v > 0 ? ME : person.id, amount: String(Math.abs(v)), currency: cur } })
+                }
               />
             ))}
             {[...bal.values()].some((v) => v > 0) ? <Button small kind="secondary" icon="bell-ring" title="Remind" onPress={remind} /> : null}
@@ -136,7 +140,16 @@ export default function PersonScreen() {
       <SectionHeader title="History" />
       <Card style={{ paddingVertical: space.sm }}>
         {history.length ? (
-          history.map((h) => <ListRow key={h.key} icon={h.title.includes(' paid ') ? 'cash-check' : 'receipt'} iconColor={c.primary} title={h.title} subtitle={`${friendlyDate(h.date)} · ${h.subtitle}`} onPress={h.onPress} />)
+          history.map((h) => (
+            <ListRow
+              key={h.key}
+              icon={h.title.includes(' paid ') ? 'cash-check' : 'receipt'}
+              iconColor={c.primary}
+              title={h.title}
+              subtitle={`${friendlyDate(h.date)} · ${h.subtitle}`}
+              onPress={h.onPress}
+            />
+          ))
         ) : (
           <T muted center style={{ padding: space.md }}>
             No shared bills yet.

@@ -98,7 +98,7 @@ export default function AllocationScreen() {
   };
 
   return (
-    <Screen>
+    <Screen title="Salary split">
       <Card>
         <AmountField
           big

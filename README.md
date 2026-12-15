@@ -78,6 +78,24 @@ The look and feel follow a short list of rules. Each one lives in one place so i
 
 Motion respects the phone's "reduce motion" setting.
 
+## Look and navigation
+
+The app is built to feel like an app rather than a web page. All of it lives in `src/ui/chrome.tsx` unless noted.
+
+| Pattern | Where you see it |
+|---|---|
+| Floating pill | The tab bar is an icon-only pill. A saffron capsule slides to the active tab. |
+| Shrink on scroll | The pill and the **+** button shrink while you scroll down and return when you scroll up. |
+| Grows into a menu | The **+** button opens into its actions (`ExpandingFab`). |
+| Swipe between tabs | Swipe left or right on any tab. Swiping right on Home opens the drawer. |
+| Animated icons | Tab icons pop and morph from outline to filled, with a blur crossfade. |
+| Search at the bottom | Activity has its search docked above the pill (`BottomSearch`), in thumb reach. |
+| Push-over drawer | The menu (Accounts, Categories, Subscriptions, year plan, backup and so on) slides the screen aside. Drag from the left edge or tap the menu icon. |
+| Collapsing title | Every screen has a large title that shrinks into the top bar as you scroll (`Screen title=...`). |
+| Swipe back anywhere | On pushed screens, drag right from anywhere to go back. |
+
+Look: ultramarine ink, a saffron accent, cool paper-grey ground, and Bricolage Grotesque for titles and figures (bundled, so it works offline). The Home balance is drawn as a banknote, with a rosette pattern and a saffron security thread (`src/ui/Banknote.tsx`).
+
 ## Privacy model
 
 | What | Where it goes |

@@ -13,7 +13,7 @@ export default function AccountsScreen() {
   const { accounts, balances } = useAccounts();
   const total = totalInBase(balances, data, rates);
   return (
-    <Screen footer={<Button title="Add account" icon="plus" onPress={() => router.push('/account')} />}>
+    <Screen title="Accounts" footer={<Button title="Add account" icon="plus" onPress={() => router.push('/account')} />}>
       <Card>
         <T v="small" muted>
           Total across accounts

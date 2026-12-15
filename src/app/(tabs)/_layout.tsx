@@ -1,38 +1,60 @@
 import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
-import { MorphIcon } from '@/ui/motion';
-import { ThemeToggle } from '@/ui/ThemeToggle';
-import { useTheme } from '@/ui/theme';
+import { Text } from 'react-native';
+import { useStore } from '@/state/store';
+import { closeDrawer, PillTabBar, PushDrawer, TabbedContext, useKeyboardChrome, type DrawerItem } from '@/ui/chrome';
+import { MorphIcon, Press } from '@/ui/motion';
+import { font, space, useTheme } from '@/ui/theme';
 
-/** Filled when selected, outline when not: the icon crossfades (with a little blur) instead of snapping. */
-const tabIcon = (on: string, off: string) =>
-  function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    return <MorphIcon name={focused ? on : off} size={26} color={String(color)} />;
-  };
+/** Everything that is not one of the five main places lives in the drawer. */
+const DRAWER: DrawerItem[] = [
+  { icon: 'wallet-outline', label: 'Accounts', href: '/accounts' },
+  { icon: 'shape-outline', label: 'Categories', href: '/categories' },
+  { icon: 'credit-card-clock-outline', label: 'Subscriptions', href: '/subscriptions' },
+  { icon: 'repeat', label: 'Recurring', href: '/recurring' },
+  { icon: 'chart-donut', label: 'Salary split', href: '/allocation' },
+  { icon: 'flag-checkered', label: 'Year plan & goals', href: '/year-plan' },
+  { icon: 'table-edit', label: 'Year budget grid', href: '/year-budget' },
+  { icon: 'currency-usd', label: 'Exchange rates', href: '/rates' },
+  { icon: 'lightbulb-on-outline', label: 'Money tips', href: '/tips' },
+  { icon: 'google-drive', label: 'Backup & sync', href: '/sync' },
+  { icon: 'shield-lock-outline', label: 'How your data is handled', href: '/privacy' },
+];
+
+function ThemeRow() {
+  const { dark } = useTheme();
+  const updateSettings = useStore((s) => s.updateSettings);
+  const ink = dark ? '#EDF0FF' : '#FFFFFF';
+  return (
+    <Press
+      accessibilityRole="button"
+      onPress={() => updateSettings({ theme: dark ? 'light' : 'dark' })}
+      scaleTo={0.97}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md, marginTop: space.lg }}
+    >
+      <MorphIcon name={dark ? 'weather-night' : 'weather-sunny'} size={22} color={ink} />
+      <Text style={{ color: ink, fontFamily: font.display, fontSize: 21, letterSpacing: -0.4 }}>{dark ? 'Dark' : 'Light'}</Text>
+    </Press>
+  );
+}
 
 export default function TabLayout() {
   const { c } = useTheme();
+  useKeyboardChrome();
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: c.primary,
-        tabBarInactiveTintColor: c.textFaint,
-        // Fitts: a taller bar gives every tab a thumb-sized target.
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, height: 66, paddingTop: 6, paddingBottom: 8 },
-        tabBarItemStyle: { minHeight: 52 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-        headerStyle: { backgroundColor: c.bg },
-        headerTintColor: c.text,
-        headerShadowVisible: false,
-        headerRight: () => <ThemeToggle />,
-        sceneStyle: { backgroundColor: c.bg },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'Home', headerShown: false, tabBarIcon: tabIcon('view-dashboard', 'view-dashboard-outline') }} />
-      <Tabs.Screen name="activity" options={{ title: 'Activity', tabBarIcon: tabIcon('text-box', 'text-box-outline') }} />
-      <Tabs.Screen name="split" options={{ title: 'Split', tabBarIcon: tabIcon('account-group', 'account-group-outline') }} />
-      <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarIcon: tabIcon('bullseye-arrow', 'bullseye') }} />
-      <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('dots-horizontal-circle', 'dots-horizontal-circle-outline') }} />
-    </Tabs>
+    <TabbedContext.Provider value>
+      <PushDrawer items={DRAWER} footer={<ThemeRow />}>
+        <Tabs
+          tabBar={(props) => <PillTabBar {...props} />}
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}
+          screenListeners={{ tabPress: () => closeDrawer() }}
+        >
+          <Tabs.Screen name="index" options={{ title: 'Home' }} />
+          <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
+          <Tabs.Screen name="split" options={{ title: 'Split' }} />
+          <Tabs.Screen name="plan" options={{ title: 'Plan' }} />
+          <Tabs.Screen name="more" options={{ title: 'Settings' }} />
+        </Tabs>
+      </PushDrawer>
+    </TabbedContext.Provider>
   );
 }

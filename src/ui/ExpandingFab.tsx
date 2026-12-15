@@ -4,6 +4,7 @@ import { Animated, BackHandler, Easing, View } from 'react-native';
 import { DURATION } from '@/lib/motion';
 import { IconBubble, T } from './components';
 import * as feedback from './haptics';
+import { useChrome, useDockBottom } from './chrome';
 import { MorphIcon, Press, Scrim, useReduceMotion } from './motion';
 import { space, useTheme } from './theme';
 
@@ -14,7 +15,7 @@ export interface FabAction {
   onPress: () => void;
 }
 
-const FACE = 60;
+const FACE = 56;
 const ITEM_H = 56;
 const PAD = 8;
 const MENU_W = 272;
@@ -30,10 +31,13 @@ export function ExpandingFab({
   actions,
   label = 'Add',
   hidden,
+  iconOnly,
 }: {
   actions: FabAction[];
   label?: string;
   /** Step aside while something else (an expanded row) needs the corner. */ hidden?: boolean;
+  /** Keep it a plain round button (the search bar shares its row). */
+  iconOnly?: boolean;
 }) {
   const { c } = useTheme();
   const reduce = useReduceMotion();
@@ -63,7 +67,17 @@ export function ExpandingFab({
     if (!open) feedback.soft();
     setOpen(!open);
   };
-  const width = p.interpolate({ inputRange: [0, 1], outputRange: [CLOSED_W, MENU_W] });
+  // Shrink on scroll: the label folds away so the button stops covering content.
+  const { compact } = useChrome();
+  const dock = useDockBottom();
+  const small = compact || !!iconOnly;
+  const sh = useAnimatedValue(small ? 1 : 0);
+  useEffect(() => {
+    Animated.timing(sh, { toValue: small ? 1 : 0, duration: reduce ? 0 : DURATION.base, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [small, reduce, sh]);
+  const baseW = sh.interpolate({ inputRange: [0, 1], outputRange: [CLOSED_W, FACE] });
+  const growW = baseW.interpolate({ inputRange: [FACE, CLOSED_W], outputRange: [MENU_W - FACE, MENU_W - CLOSED_W] });
+  const width = Animated.add(baseW, Animated.multiply(p, growW));
   const height = p.interpolate({ inputRange: [0, 1], outputRange: [FACE, openH] });
   const corner = p.interpolate({ inputRange: [0, 1], outputRange: [FACE / 2, 24] });
   const shape = {
@@ -83,8 +97,8 @@ export function ExpandingFab({
           {
             position: 'absolute',
             right: space.lg,
-            bottom: space.lg,
-            backgroundColor: p.interpolate({ inputRange: [0, 1], outputRange: [c.primary, c.surface] }),
+            bottom: dock,
+            backgroundColor: p.interpolate({ inputRange: [0, 1], outputRange: [c.accent, c.surface] }),
             elevation: 6,
             shadowColor: '#000',
             shadowOpacity: 0.22,
@@ -133,13 +147,20 @@ export function ExpandingFab({
             dimTo={0.92}
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: FACE, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}
           >
-            <Animated.View style={{ opacity: p.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: 'clamp' }) }}>
-              <T v="h3" color={c.primaryText}>
+            <Animated.View
+              style={{
+                opacity: Animated.multiply(
+                  p.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: 'clamp' }),
+                  sh.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }),
+                ),
+              }}
+            >
+              <T v="h3" color={c.accentText}>
                 {label}
               </T>
             </Animated.View>
             <View style={{ width: FACE, alignItems: 'center', justifyContent: 'center' }}>
-              <MorphIcon name={open ? 'close' : 'plus'} size={26} color={open ? c.text : c.primaryText} />
+              <MorphIcon name={open ? 'close' : 'plus'} size={26} color={open ? c.text : c.accentText} />
             </View>
           </Press>
         </Animated.View>

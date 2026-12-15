@@ -22,50 +22,57 @@ export interface Palette {
   overlay: string;
   /** A faint wash for chips that sit on the solid primary colour. */
   onPrimarySoft: string;
+  /** The one live highlight: the "thread" in the ledger binding. Used sparingly. */
+  accent: string;
+  accentText: string;
 }
 
 const light: Palette = {
-  bg: '#F4F6F5',
+  bg: '#EEF1F7',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF2F0',
-  border: '#E1E6E3',
-  text: '#121815',
-  textMuted: '#5A6660',
-  textFaint: '#8A958F',
-  primary: '#1F7A4D',
+  surfaceAlt: '#E2E7F3',
+  border: '#D8DEEC',
+  text: '#0F1430',
+  textMuted: '#566079',
+  textFaint: '#8790A8',
+  primary: '#2236C4',
   primaryText: '#FFFFFF',
-  primarySoft: '#DDEFE5',
-  income: '#1F8F55',
-  expense: '#D2473B',
-  warn: '#C98712',
-  danger: '#C8372D',
-  good: '#1F8F55',
+  primarySoft: '#DFE4FB',
+  income: '#0E8F57',
+  expense: '#D8432F',
+  warn: '#B97A00',
+  danger: '#C73A2A',
+  good: '#0E8F57',
   info: '#2F6FBF',
-  track: '#E4E9E6',
-  overlay: 'rgba(0,0,0,0.4)',
-  onPrimarySoft: 'rgba(255,255,255,0.16)',
+  track: '#DCE1EE',
+  overlay: 'rgba(8,10,30,0.42)',
+  onPrimarySoft: 'rgba(255,255,255,0.18)',
+  accent: '#F5B800',
+  accentText: '#2A1F00',
 };
 
 const dark: Palette = {
-  bg: '#0E1311',
-  surface: '#171E1B',
-  surfaceAlt: '#1F2824',
-  border: '#2A3430',
-  text: '#EEF3F0',
-  textMuted: '#A4B0AA',
-  textFaint: '#76827C',
-  primary: '#3DBA7A',
-  primaryText: '#06140D',
-  primarySoft: '#173728',
-  income: '#4CC98A',
-  expense: '#F07468',
+  bg: '#0B0E1E',
+  surface: '#141934',
+  surfaceAlt: '#1D2347',
+  border: '#272E58',
+  text: '#EDF0FF',
+  textMuted: '#A3ABCB',
+  textFaint: '#6F78A0',
+  primary: '#8796FF',
+  primaryText: '#0B0E1E',
+  primarySoft: '#1E2657',
+  income: '#3DD598',
+  expense: '#FF7A66',
   warn: '#E8B34A',
-  danger: '#F07468',
-  good: '#4CC98A',
-  info: '#6EA8F0',
-  track: '#26302C',
-  overlay: 'rgba(0,0,0,0.6)',
-  onPrimarySoft: 'rgba(0,0,0,0.14)',
+  danger: '#FF7A66',
+  good: '#3DD598',
+  info: '#7DB0FF',
+  track: '#262D57',
+  overlay: 'rgba(0,0,0,0.62)',
+  onPrimarySoft: 'rgba(11,14,30,0.16)',
+  accent: '#F5B800',
+  accentText: '#2A1F00',
 };
 
 export function useTheme(): { c: Palette; dark: boolean } {
@@ -76,4 +83,12 @@ export function useTheme(): { c: Palette; dark: boolean } {
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 };
+/** Different jobs get different shapes: chrome is round, sheets are soft, the note has crisp corners. */
+export const radius = { sm: 8, md: 14, lg: 20, xl: 28, note: 12, pill: 999 };
+
+/** Bundled, so it works with no internet. Titles and figures use the display face; body text stays the system font. */
+export const font = {
+  display: 'BricolageGrotesque_700Bold',
+  displayHeavy: 'BricolageGrotesque_800ExtraBold',
+  displayMedium: 'BricolageGrotesque_600SemiBold',
+} as const;

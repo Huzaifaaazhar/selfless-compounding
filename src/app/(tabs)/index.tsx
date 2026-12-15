@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Animated, RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMonths, currentMonth, friendlyDate, monthLabel } from '@/lib/dates';
 import { personalTips, tipOfTheDay, topCategories } from '@/lib/insights';
 import { dueText, presetIcon, upcomingCharges } from '@/lib/subscriptions';
@@ -10,18 +9,21 @@ import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useData, useFriendBalances, useLedger, useRates } from '@/state/derived';
 import { useStore } from '@/state/store';
 import { Donut, Legend, PaceLine, PairedBars } from '@/ui/charts';
-import { ThemeToggle } from '@/ui/ThemeToggle';
+import { Banknote, NoteAmount, NoteLabel } from '@/ui/Banknote';
+import { HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHeader, useTabSpace } from '@/ui/chrome';
 import { Card, Empty, ExpandGroup, Icon, IconBubble, IconButton, ListRow, Money, ProgressBar, Row, SectionHeader, T } from '@/ui/components';
 import { EntryRow } from '@/ui/EntryRow';
 import { ExpandingFab } from '@/ui/ExpandingFab';
-import { Pulse, confirmed, useSwipeNav } from '@/ui/motion';
+import { Pulse, confirmed } from '@/ui/motion';
 import { useQuickActions } from '@/ui/useQuickActions';
 import { TipCard } from '@/ui/TipCard';
 import { radius, space, useTheme } from '@/ui/theme';
 
 export default function Home() {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
+  const header = useScrollHeader();
+  const headerInset = useHeaderInset();
+  const tabSpace = useTabSpace();
   const data = useData();
   const rates = useRates();
   const entries = useLedger();
@@ -69,9 +71,6 @@ export default function Home() {
   const refreshRates = useStore((s) => s.refreshRates);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Swipe between months; at the current month there is nothing newer, so it rubber-bands back.
-  const swipe = useSwipeNav({ canPrev: true, canNext: !isCurrent, onPrev: () => setMonth(addMonths(month, -1)), onNext: () => setMonth(addMonths(month, 1)) });
-
   // Pull down past the top to back up and refresh rates. Offline, it simply springs back.
   const onRefresh = async () => {
     setRefreshing(true);
@@ -80,82 +79,62 @@ export default function Home() {
     if (useStore.getState().sync.status === 'idle' && sync.user) confirmed('sync');
   };
 
+  const syncIcon =
+    sync.status === 'syncing'
+      ? 'cloud-sync'
+      : sync.status === 'error' || sync.status === 'needs-passphrase'
+        ? 'cloud-alert'
+        : sync.status === 'offline'
+          ? 'cloud-clock-outline'
+          : sync.user
+            ? 'cloud-check'
+            : 'cloud-off-outline';
+
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Animated.View style={[{ flex: 1 }, swipe.style]} {...swipe.panHandlers}>
-        <ScrollView
+    <TabPage index={0}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <Animated.ScrollView
           bounces
           alwaysBounceVertical
           overScrollMode="always"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} colors={[c.primary]} />}
-          contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.md, paddingBottom: 110, gap: space.md }}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} colors={[c.primary]} progressViewOffset={headerInset} />}
+          contentContainerStyle={{ padding: space.lg, paddingTop: headerInset + space.sm, paddingBottom: tabSpace + 24, gap: space.md }}
         >
           <Row between>
-            <View>
-              <T v="small" muted>
-                Hi {data.settings.myName || 'there'} 👋
-              </T>
-              <Row gap={2}>
-                <IconButton icon="chevron-left" onPress={() => setMonth(addMonths(month, -1))} label="Previous month" />
-                <T v="h2">{monthLabel(month, true)}</T>
-                <IconButton icon="chevron-right" onPress={() => !isCurrent && setMonth(addMonths(month, 1))} color={isCurrent ? c.textFaint : c.text} label="Next month" />
-              </Row>
-            </View>
-            <ThemeToggle />
-            <Pulse id="sync" radius={22}>
-              <IconButton
-                label="Backup and sync status"
-                onPress={() => router.push('/sync')}
-                icon={
-                  sync.status === 'syncing'
-                    ? 'cloud-sync'
-                    : sync.status === 'error' || sync.status === 'needs-passphrase'
-                      ? 'cloud-alert'
-                      : sync.status === 'offline'
-                        ? 'cloud-clock-outline'
-                        : sync.user
-                          ? 'cloud-check'
-                          : 'cloud-off-outline'
-                }
-                color={sync.status === 'error' || sync.status === 'needs-passphrase' ? c.warn : sync.user ? c.primary : c.textFaint}
-              />
-            </Pulse>
+            <LargeTitle y={header.y} title={monthLabel(month, true)} />
+            <Row gap={0}>
+              <IconButton icon="chevron-left" onPress={() => setMonth(addMonths(month, -1))} label="Previous month" />
+              <IconButton icon="chevron-right" onPress={() => !isCurrent && setMonth(addMonths(month, 1))} color={isCurrent ? c.textFaint : c.text} label="Next month" />
+            </Row>
           </Row>
 
-          {/* Net worth + month summary */}
-          <Pulse id="home:balance" radius={radius.lg}>
-            <Card style={{ backgroundColor: c.primary, borderColor: c.primary }}>
-              <T v="small" color={c.primaryText} style={{ opacity: 0.85 }}>
-                Total balance
-              </T>
-              <T v="h1" color={c.primaryText}>
-                {formatMoney(view.net.total, base)}
-              </T>
+          {/* The balance, drawn as a banknote. */}
+          <Pulse id="home:balance" radius={radius.note}>
+            <Banknote>
+              <NoteLabel>Total balance</NoteLabel>
+              <NoteAmount>{formatMoney(view.net.total, base)}</NoteAmount>
               {view.net.missing.length ? (
-                <T v="small" color={c.primaryText} style={{ opacity: 0.8 }}>
+                <T v="small" color="rgba(255,255,255,0.8)">
                   Excludes {view.net.missing.join(', ')} (no exchange rate yet)
                 </T>
               ) : null}
-              <Row style={{ marginTop: space.sm }} gap={space.md}>
+              <Row style={{ marginTop: space.md, maxWidth: '72%' }} gap={space.sm}>
                 {[
-                  ['Income', view.thisMonth.income, 'arrow-down-circle'],
-                  ['Spent', view.thisMonth.expense, 'arrow-up-circle'],
-                  ['Saved', view.thisMonth.net, 'piggy-bank'],
-                ].map(([label, value, icon]) => (
-                  <View key={label as string} style={{ flex: 1, backgroundColor: c.onPrimarySoft, borderRadius: radius.md, padding: space.sm, gap: 2 }}>
-                    <Row gap={4}>
-                      <Icon name={icon as string} size={14} color={c.primaryText} />
-                      <T v="small" color={c.primaryText} style={{ opacity: 0.85 }}>
-                        {label}
-                      </T>
-                    </Row>
-                    <T v="h3" color={c.primaryText} numberOfLines={1}>
+                  ['In', view.thisMonth.income],
+                  ['Out', view.thisMonth.expense],
+                  ['Kept', view.thisMonth.net],
+                ].map(([label, value]) => (
+                  <View key={label as string} style={{ flex: 1, gap: 1 }}>
+                    <NoteLabel>{label}</NoteLabel>
+                    <T v="h3" color="#FFFFFF" numberOfLines={1}>
                       {formatMoney(value as number, base, { compact: true })}
                     </T>
                   </View>
                 ))}
               </Row>
-            </Card>
+            </Banknote>
           </Pulse>
 
           {/* Budget + split balances */}
@@ -348,9 +327,24 @@ export default function Home() {
               </View>
             </Row>
           </Card>
-        </ScrollView>
-      </Animated.View>
-      <ExpandingFab actions={actions} hidden={rowOpen} />
-    </View>
+        </Animated.ScrollView>
+        <HeaderBar
+          y={header.y}
+          title={monthLabel(month, true)}
+          left={<MenuButton />}
+          right={
+            <Pulse id="sync" radius={22}>
+              <IconButton
+                label="Backup and sync status"
+                onPress={() => router.push('/sync')}
+                icon={syncIcon}
+                color={sync.status === 'error' || sync.status === 'needs-passphrase' ? c.warn : sync.user ? c.primary : c.textFaint}
+              />
+            </Pulse>
+          }
+        />
+        <ExpandingFab actions={actions} hidden={rowOpen} />
+      </View>
+    </TabPage>
   );
 }
