@@ -8,6 +8,7 @@ import type { Recurring } from '@/lib/types';
 import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { useStore } from '@/state/store';
 import { Button, Card, Chip, Empty, Fab, IconBubble, ListRow, Row, Screen, SectionHeader, T } from '@/ui/components';
+import { Pulse } from '@/ui/motion';
 import { accountIcon } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
 
@@ -33,29 +34,30 @@ export default function SubscriptionsScreen() {
     const acct = s.accountId ? accountMap.get(s.accountId) : undefined;
     const inBase = s.currency !== base ? convert(s.amount, s.currency, base, rates) : null;
     return (
-      <ListRow
-        key={s.id}
-        icon={presetIcon(s.categoryId) ?? cat?.icon ?? 'repeat'}
-        iconColor={s.paused ? c.textFaint : (cat?.color ?? c.primary)}
-        title={s.name}
-        subtitle={s.paused ? `Paused · ${acct?.name ?? 'no account'}` : `${dueText(s.nextDate)} · ${friendlyDate(s.nextDate)} · ${acct?.name ?? 'no account'}`}
-        right={
-          <View style={{ alignItems: 'flex-end' }}>
-            <T v="money">
-              {formatMoney(s.amount, s.currency)}
-              <T v="small" muted>
-                {CYCLE_SHORT[s.frequency]}
+      <Pulse key={s.id} id={`sub:${s.id}`}>
+        <ListRow
+          icon={presetIcon(s.categoryId) ?? cat?.icon ?? 'repeat'}
+          iconColor={s.paused ? c.textFaint : (cat?.color ?? c.primary)}
+          title={s.name}
+          subtitle={s.paused ? `Paused · ${acct?.name ?? 'no account'}` : `${dueText(s.nextDate)} · ${friendlyDate(s.nextDate)} · ${acct?.name ?? 'no account'}`}
+          right={
+            <View style={{ alignItems: 'flex-end' }}>
+              <T v="money">
+                {formatMoney(s.amount, s.currency)}
+                <T v="small" muted>
+                  {CYCLE_SHORT[s.frequency]}
+                </T>
               </T>
-            </T>
-            {inBase != null ? (
-              <T v="small" faint>
-                ≈ {formatMoney(inBase, base)}
-              </T>
-            ) : null}
-          </View>
-        }
-        onPress={() => router.push({ pathname: '/subscription', params: { id: s.id } })}
-      />
+              {inBase != null ? (
+                <T v="small" faint>
+                  ≈ {formatMoney(inBase, base)}
+                </T>
+              ) : null}
+            </View>
+          }
+          onPress={() => router.push({ pathname: '/subscription', params: { id: s.id } })}
+        />
+      </Pulse>
     );
   };
 
@@ -164,7 +166,14 @@ export default function SubscriptionsScreen() {
             </Row>
             <Row wrap>
               {[thisYear, thisYear + 1].map((y) => (
-                <Button key={y} title={addedYear === y ? `Updated ${y}` : `Add to ${y}`} kind="secondary" small icon={addedYear === y ? 'check' : 'plus'} onPress={() => addToGrid(y)} />
+                <Button
+                  key={y}
+                  title={addedYear === y ? `Updated ${y}` : `Add to ${y}`}
+                  kind="secondary"
+                  small
+                  icon={addedYear === y ? 'check' : 'plus'}
+                  onPress={() => addToGrid(y)}
+                />
               ))}
             </Row>
           </Card>
@@ -177,4 +186,3 @@ export default function SubscriptionsScreen() {
     </View>
   );
 }
-

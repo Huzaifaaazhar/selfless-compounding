@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { CURRENCIES, currencyInfo } from '@/lib/currencies';
 import { addDays, friendlyDate, parseISODate, toISODate, today } from '@/lib/dates';
+import { accountsByUse, frequentCategories } from '@/lib/frequency';
 import { parseAmount } from '@/lib/money';
 import type { CategoryKind, CurrencyCode, ID, ISODate } from '@/lib/types';
-import { useAccounts, useCategories } from '@/state/derived';
+import { useAccounts, useCategories, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, Icon, IconBubble, Input, ListRow, PickerField, Row, SelectSheet, Sheet, T } from './components';
 import { radius, space, useTheme } from './theme';
@@ -22,6 +23,7 @@ export function AmountField({
   placeholder = '0',
   hint,
   error,
+  autoFocus,
 }: {
   label?: string;
   value: string;
@@ -32,6 +34,7 @@ export function AmountField({
   placeholder?: string;
   hint?: string;
   error?: string | null;
+  autoFocus?: boolean;
 }) {
   const { c } = useTheme();
   const parsed = parseAmount(value);
@@ -40,6 +43,7 @@ export function AmountField({
     <Field label={label} hint={showCalc ? `= ${parsed}` : hint} error={error}>
       <Input
         big={big}
+        autoFocus={autoFocus}
         value={value}
         onChangeText={(t) => onChange(t.replace(/[^\d.,+\-*/() ]/g, ''))}
         keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'}
@@ -49,7 +53,12 @@ export function AmountField({
         }}
         suffix={
           currency ? (
-            <Pressable onPress={onCurrencyPress} disabled={!onCurrencyPress} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: c.surfaceAlt }}>
+            <Pressable
+              onPress={onCurrencyPress}
+              disabled={!onCurrencyPress}
+              hitSlop={8}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: c.surfaceAlt }}
+            >
               <T v="small" bold>
                 {currency}
               </T>
@@ -86,18 +95,47 @@ export function CurrencyField({ label = 'Currency', value, onChange }: { label?:
 
 /* ---------------- Account ---------------- */
 
-export function AccountField({ label = 'Account', value, onChange, allowNone, exclude }: { label?: string; value?: ID; onChange: (id: ID | undefined) => void; allowNone?: boolean; exclude?: ID }) {
+export function AccountField({
+  label = 'Account',
+  value,
+  onChange,
+  allowNone,
+  exclude,
+}: {
+  label?: string;
+  value?: ID;
+  onChange: (id: ID | undefined) => void;
+  allowNone?: boolean;
+  exclude?: ID;
+}) {
   const [open, setOpen] = useState(false);
   const { active, map } = useAccounts();
+  const data = useData();
+  const order = useMemo(() => accountsByUse(data), [data]);
   const a = value ? map.get(value) : undefined;
+  const sorted = useMemo(() => [...active].sort((x, y) => (order.indexOf(x.id) + 1 || 999) - (order.indexOf(y.id) + 1 || 999)), [active, order]);
   const options = [
     ...(allowNone ? [{ value: '__none', label: 'No account', icon: 'minus-circle-outline' }] : []),
-    ...active.filter((x) => x.id !== exclude).map((x) => ({ value: x.id, label: x.name, subtitle: x.currency, icon: accountIcon(x.type), color: x.color })),
+    ...sorted.filter((x) => x.id !== exclude).map((x) => ({ value: x.id, label: x.name, subtitle: x.currency, icon: accountIcon(x.type), color: x.color })),
   ];
   return (
     <>
-      <PickerField label={label} value={a ? `${a.name} · ${a.currency}` : allowNone ? 'No account' : undefined} placeholder="Choose account" icon={a ? accountIcon(a.type) : 'wallet'} color={a?.color} onPress={() => setOpen(true)} />
-      <SelectSheet visible={open} onClose={() => setOpen(false)} title={label} options={options} value={value ?? '__none'} onSelect={(v) => onChange(v === '__none' ? undefined : v)} />
+      <PickerField
+        label={label}
+        value={a ? `${a.name} · ${a.currency}` : allowNone ? 'No account' : undefined}
+        placeholder="Choose account"
+        icon={a ? accountIcon(a.type) : 'wallet'}
+        color={a?.color}
+        onPress={() => setOpen(true)}
+      />
+      <SelectSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label}
+        options={options}
+        value={value ?? '__none'}
+        onSelect={(v) => onChange(v === '__none' ? undefined : v)}
+      />
     </>
   );
 }
@@ -161,7 +199,15 @@ export function CategoryField({ kind, value, onChange, label = 'Category' }: { k
 export function CategorySheet({ visible, onClose, kind, value, onSelect }: { visible: boolean; onClose: () => void; kind: CategoryKind; value?: ID; onSelect: (id: ID) => void }) {
   const { c } = useTheme();
   const { parents, children, map } = useCategories();
+  const data = useData();
   const upsert = useStore((s) => s.upsert);
+  const mostUsed = useMemo(
+    () =>
+      frequentCategories(data, kind, 5, today())
+        .map((id) => map.get(id))
+        .filter((x) => x != null),
+    [data, kind, map],
+  );
   const initialParent = value ? (map.get(value)?.parentId ?? value) : undefined;
   const [parentId, setParentId] = useState<ID | undefined>(undefined);
   const [q, setQ] = useState('');
@@ -181,9 +227,7 @@ export function CategorySheet({ visible, onClose, kind, value, onSelect }: { vis
   };
 
   // Search across all sub-categories, e.g. typing "milk" finds Food › Milk.
-  const searchResults = q
-    ? [...list.flatMap((p) => [p, ...children(p.id)])].filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).slice(0, 40)
-    : [];
+  const searchResults = q ? [...list.flatMap((p) => [p, ...children(p.id)])].filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).slice(0, 40) : [];
 
   const parent = activeParent ? map.get(activeParent) : undefined;
 
@@ -201,16 +245,44 @@ export function CategorySheet({ visible, onClose, kind, value, onSelect }: { vis
             </Row>
           </Pressable>
         ) : null}
+        {!q && !parent && mostUsed.length ? (
+          <View style={{ gap: 4 }}>
+            <T v="label" muted>
+              Most used
+            </T>
+            <Row wrap>
+              {mostUsed.map((x) => (
+                <Chip key={x.id} label={x.name} icon={x.icon} active={x.id === value} onPress={() => pick(x.id)} />
+              ))}
+            </Row>
+          </View>
+        ) : null}
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl }}>
         {q ? (
           searchResults.map((x) => {
             const p = x.parentId ? map.get(x.parentId) : undefined;
-            return <ListRow key={x.id} icon={x.icon} iconColor={x.color} title={x.name} subtitle={p?.name} onPress={() => pick(x.id)} right={x.id === value ? <Icon name="check" color={c.primary} /> : undefined} />;
+            return (
+              <ListRow
+                key={x.id}
+                icon={x.icon}
+                iconColor={x.color}
+                title={x.name}
+                subtitle={p?.name}
+                onPress={() => pick(x.id)}
+                right={x.id === value ? <Icon name="check" color={c.primary} /> : undefined}
+              />
+            );
           })
         ) : parent ? (
           <>
-            <ListRow icon={parent.icon} iconColor={parent.color} title={`${parent.name} (general)`} onPress={() => pick(parent.id)} right={value === parent.id ? <Icon name="check" color={c.primary} /> : undefined} />
+            <ListRow
+              icon={parent.icon}
+              iconColor={parent.color}
+              title={`${parent.name} (general)`}
+              onPress={() => pick(parent.id)}
+              right={value === parent.id ? <Icon name="check" color={c.primary} /> : undefined}
+            />
             <Row wrap style={{ paddingVertical: space.sm }}>
               {children(parent.id).map((s) => (
                 <Chip key={s.id} label={s.name} active={s.id === value} color={parent.color} onPress={() => pick(s.id)} />

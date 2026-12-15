@@ -6,9 +6,11 @@ import { formatMoney, parseAmount, toMinor } from '@/lib/money';
 import { suggestCategory } from '@/lib/receipt';
 import { computeSplit, payerError } from '@/lib/split';
 import { ME, type ChargeType, type ID, type SplitCharges, type SplitItem, type SplitMode } from '@/lib/types';
+import { peopleByUse } from '@/lib/frequency';
 import { useData, usePeople } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Card, Chip, Divider, Field, Icon, IconButton, Input, Row, Screen, SectionHeader, Segmented, SelectSheet, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
@@ -82,7 +84,9 @@ export default function SplitBillScreen() {
   const [groupOpen, setGroupOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const everyone: ID[] = [ME, ...people.map((p) => p.id)];
+  // Frequency of use: the friends you split with most come first.
+  const byUse = peopleByUse(data);
+  const everyone: ID[] = [ME, ...people.map((p) => p.id)].sort((x, y) => (x === ME ? -1 : y === ME ? 1 : (byUse.indexOf(x) + 1 || 999) - (byUse.indexOf(y) + 1 || 999)));
 
   const charges: SplitCharges = useMemo(() => {
     const mk = (d: DraftCharge) => (num(d.value) ? { type: d.type, value: num(d.value) } : undefined);
@@ -173,8 +177,9 @@ export default function SplitBillScreen() {
   const save = () => {
     setSubmitted(true);
     if (errors.length) return;
+    const rid = existing?.id ?? newId();
     upsert('splits', {
-      id: existing?.id ?? newId(),
+      id: rid,
       title: title.trim() || 'Shared bill',
       date,
       currency,
@@ -190,6 +195,7 @@ export default function SplitBillScreen() {
       accountId: iPaid ? accountId : undefined,
       note: note.trim() || undefined,
     });
+    confirmed([`split:${rid}`]);
     router.back();
   };
 

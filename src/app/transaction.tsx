@@ -5,18 +5,25 @@ import { confirm } from '@/ui/confirm';
 import { today } from '@/lib/dates';
 import { UNITS, unitLabel } from '@/lib/defaults';
 import { convert, formatMoney, parseAmount } from '@/lib/money';
+import { frequentCategories } from '@/lib/frequency';
 import { suggestCategory } from '@/lib/receipt';
 import type { Frequency, Transaction, TransactionKind, Unit } from '@/lib/types';
 import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconButton, Input, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { Button, Chip, Field, IconButton, Input, MoreOptions, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { space, useTheme } from '@/ui/theme';
 
 export default function TransactionScreen() {
   const { c } = useTheme();
-  const params = useLocalSearchParams<{ id?: string; kind?: TransactionKind; categoryId?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    kind?: TransactionKind;
+    categoryId?: string;
+    scan?: string;
+  }>();
   const data = useData();
   const rates = useRates();
   const upsert = useStore((s) => s.upsert);
@@ -43,6 +50,16 @@ export default function TransactionScreen() {
   const [frequency, setFrequency] = useState<Frequency>('monthly');
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Frequency of use: the categories this person actually picks come first.
+  const frequent = useMemo(
+    () =>
+      kind === 'transfer'
+        ? []
+        : frequentCategories(data, kind, 5, today())
+            .map((id) => catMap.get(id))
+            .filter((x) => x != null),
+    [data, kind, catMap],
+  );
 
   // Picking a sub-category suggests its unit (e.g. kg for Chicken) and shows the quantity field.
   const changeCategory = (id: string | undefined) => {
@@ -72,6 +89,8 @@ export default function TransactionScreen() {
     setError(null);
   };
 
+  const canRepeat = !existing && kind !== 'transfer';
+  const canAddQty = kind === 'expense' && !showQty;
   const parsedAmount = parseAmount(amount);
   const parsedQty = parseAmount(quantity);
   const toAccount = toAccountId ? accountMap.get(toAccountId) : undefined;
@@ -103,7 +122,7 @@ export default function TransactionScreen() {
       upsert('recurring', {
         id: newId(),
         kind,
-        name: note.trim() || (categoryId ? catMap.get(categoryId)?.name ?? 'Recurring' : 'Recurring'),
+        name: note.trim() || (categoryId ? (catMap.get(categoryId)?.name ?? 'Recurring') : 'Recurring'),
         amount: parsedAmount,
         currency,
         accountId,
@@ -117,6 +136,7 @@ export default function TransactionScreen() {
     } else {
       upsert('transactions', base);
     }
+    confirmed([`tx:${base.id}`, 'home:balance']);
     router.back();
   };
 
@@ -151,9 +171,10 @@ export default function TransactionScreen() {
           { value: 'transfer', label: 'Transfer', color: c.info },
         ]}
       />
-      {!existing && kind === 'expense' ? <ScanReceiptButton small currency={currency} purpose="entry" onApply={applyReceipt} /> : null}
+      {!existing && kind === 'expense' ? <ScanReceiptButton small autoOpen={params.scan === '1'} currency={currency} purpose="entry" onApply={applyReceipt} /> : null}
       <AmountField
         big
+        autoFocus={!existing && params.scan !== '1'}
         label="Amount"
         value={amount}
         onChange={(t) => {
@@ -167,6 +188,13 @@ export default function TransactionScreen() {
       />
       <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} value={currency} onSelect={setCurrency} />
 
+      {frequent.length ? (
+        <Row wrap>
+          {frequent.map((cat) => (
+            <Chip key={cat.id} label={cat.name} icon={cat.icon} active={categoryId === cat.id} onPress={() => changeCategory(cat.id)} />
+          ))}
+        </Row>
+      ) : null}
       {kind !== 'transfer' ? <CategoryField kind={kind} value={categoryId} onChange={changeCategory} /> : null}
 
       {kind === 'expense' ? (
@@ -176,7 +204,14 @@ export default function TransactionScreen() {
               <View style={{ flex: 1 }}>
                 <Input value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholder="e.g. 2" />
               </View>
-              <IconButton icon="close" onPress={() => { setShowQty(false); setQuantity(''); }} label="Remove quantity" />
+              <IconButton
+                icon="close"
+                onPress={() => {
+                  setShowQty(false);
+                  setQuantity('');
+                }}
+                label="Remove quantity"
+              />
             </Row>
             <Row wrap>
               {UNITS.map((u) => (
@@ -189,12 +224,15 @@ export default function TransactionScreen() {
               </T>
             ) : null}
           </Field>
-        ) : (
-          <Button title="Add quantity (g, kg, L, dozen…)" kind="ghost" icon="scale" small onPress={() => setShowQty(true)} style={{ alignSelf: 'flex-start' }} />
-        )
+        ) : null
       ) : null}
 
-      <AccountField label={kind === 'transfer' ? 'From account' : kind === 'income' ? 'Into account' : 'Paid from'} value={accountId} onChange={changeAccount} allowNone={kind !== 'transfer'} />
+      <AccountField
+        label={kind === 'transfer' ? 'From account' : kind === 'income' ? 'Into account' : 'Paid from'}
+        value={accountId}
+        onChange={changeAccount}
+        allowNone={kind !== 'transfer'}
+      />
       {kind === 'transfer' ? <AccountField label="To account" value={toAccountId} onChange={setToAccountId} exclude={accountId} /> : null}
       {crossCurrency ? (
         <AmountField
@@ -212,21 +250,28 @@ export default function TransactionScreen() {
         <Input value={note} onChangeText={setNote} placeholder="e.g. Imtiaz groceries, Bykea to office" />
       </Field>
 
-      {!existing && kind !== 'transfer' ? (
-        <>
-          <Toggle value={repeat} onChange={setRepeat} label="Repeat automatically" hint="For salary, rent, internet, subscriptions…" />
-          {repeat ? (
-            <Segmented
-              value={frequency}
-              onChange={setFrequency}
-              options={[
-                { value: 'weekly', label: 'Weekly' },
-                { value: 'monthly', label: 'Monthly' },
-                { value: 'yearly', label: 'Yearly' },
-              ]}
-            />
+      {canRepeat || canAddQty ? (
+        <MoreOptions label="More options (quantity, repeat)">
+          {canAddQty ? (
+            <Button title="Add quantity (g, kg, L, dozen…)" kind="ghost" icon="scale" small onPress={() => setShowQty(true)} style={{ alignSelf: 'flex-start' }} />
           ) : null}
-        </>
+          {canRepeat ? (
+            <>
+              <Toggle value={repeat} onChange={setRepeat} label="Repeat automatically" hint="For salary, rent, internet, subscriptions…" />
+              {repeat ? (
+                <Segmented
+                  value={frequency}
+                  onChange={setFrequency}
+                  options={[
+                    { value: 'weekly', label: 'Weekly' },
+                    { value: 'monthly', label: 'Monthly' },
+                    { value: 'yearly', label: 'Yearly' },
+                  ]}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </MoreOptions>
       ) : null}
       {existing?.recurringId ? (
         <T v="small" faint style={{ marginTop: space.sm }}>

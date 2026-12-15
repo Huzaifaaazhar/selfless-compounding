@@ -41,9 +41,12 @@ interface Store {
   data: AppData;
   rates: RatesSnapshot | null;
   ratesStatus: RatesStatus;
+  /** id → time of the last success pulse (see `confirmed` in ui/motion). */
+  pulses: Record<string, number>;
   sync: SyncState;
 
   init: () => Promise<void>;
+  pulse: (ids: string | string[]) => void;
   upsert: <C extends CollectionName>(collection: C, item: Omit<CollectionItem<C>, 'createdAt' | 'updatedAt'> & Partial<Pick<CollectionItem<C>, 'createdAt'>>) => void;
   remove: (collection: CollectionName, id: ID) => void;
   updateSettings: (patch: Partial<Omit<Settings, 'updatedAt'>>) => void;
@@ -118,7 +121,14 @@ export const useStore = create<Store>((set, get) => {
     // The rates built into the app are there from the very first frame.
     rates: bundledRates(),
     ratesStatus: 'idle',
+    pulses: {},
     sync: { user: null, status: 'off', lastSyncAt: null, error: null },
+
+    pulse(ids) {
+      const now = Date.now();
+      const list = Array.isArray(ids) ? ids : [ids];
+      set((s) => ({ pulses: { ...s.pulses, ...Object.fromEntries(list.map((id) => [id, now])) } }));
+    },
 
     async init() {
       let data: AppData | null = null;
@@ -276,6 +286,7 @@ export const useStore = create<Store>((set, get) => {
           await writeText(SYNC_META_FILE, JSON.stringify({ lastSyncAt })).catch(() => {});
           offlineAttempts = 0;
           set((s) => ({ sync: { ...s.sync, status: 'idle', lastSyncAt, error: null } }));
+          get().pulse(['sync']);
           if (after !== before) scheduleSync();
         } catch (e) {
           if (e instanceof PassphraseRequiredError || e instanceof WrongPassphraseError) {

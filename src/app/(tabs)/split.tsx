@@ -9,6 +9,7 @@ import { ME } from '@/lib/types';
 import { useBase, useData, useFriendBalances, usePeople, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Card, Empty, Fab, IconBubble, Input, ListRow, Row, Screen, SectionHeader, T } from '@/ui/components';
+import { Pulse } from '@/ui/motion';
 import { space, useTheme } from '@/ui/theme';
 
 export default function SplitTab() {
@@ -124,7 +125,13 @@ export default function SplitTab() {
         <SectionHeader title="Shared bills" />
         {splits.length === 0 ? (
           <Card>
-            <Empty icon="receipt" title="No shared bills yet" body="Went out to eat and one person paid? Split it item by item — tax, service and tip are shared fairly." action="Split a bill" onAction={() => router.push('/split-bill')} />
+            <Empty
+              icon="receipt"
+              title="No shared bills yet"
+              body="Went out to eat and one person paid? Split it item by item — tax, service and tip are shared fairly."
+              action="Split a bill"
+              onAction={() => router.push('/split-bill')}
+            />
           </Card>
         ) : (
           <Card style={{ paddingVertical: space.sm }}>
@@ -135,26 +142,27 @@ export default function SplitTab() {
               const net = paidByMe - mine;
               const payerNames = s.payers.map((p) => name(p.personId)).join(' & ');
               return (
-                <ListRow
-                  key={s.id}
-                  icon="receipt"
-                  iconColor={c.primary}
-                  title={s.title || 'Bill'}
-                  subtitle={`${friendlyDate(s.date)} · ${payerNames} paid ${formatMoney(r.total, s.currency, { compact: true })}`}
-                  right={
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <T v="small" color={net > 0 ? c.income : net < 0 ? c.expense : c.textFaint}>
-                        {net > 0 ? 'you lent' : net < 0 ? 'you borrowed' : 'no balance'}
-                      </T>
-                      {net !== 0 ? (
-                        <T v="money" color={net > 0 ? c.income : c.expense}>
-                          {formatMoney(Math.abs(net), s.currency, { compact: true })}
+                <Pulse key={s.id} id={`split:${s.id}`}>
+                  <ListRow
+                    icon="receipt"
+                    iconColor={c.primary}
+                    title={s.title || 'Bill'}
+                    subtitle={`${friendlyDate(s.date)} · ${payerNames} paid ${formatMoney(r.total, s.currency, { compact: true })}`}
+                    right={
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <T v="small" color={net > 0 ? c.income : net < 0 ? c.expense : c.textFaint}>
+                          {net > 0 ? 'you lent' : net < 0 ? 'you borrowed' : 'no balance'}
                         </T>
-                      ) : null}
-                    </View>
-                  }
-                  onPress={() => router.push({ pathname: '/split-bill', params: { id: s.id } })}
-                />
+                        {net !== 0 ? (
+                          <T v="money" color={net > 0 ? c.income : c.expense}>
+                            {formatMoney(Math.abs(net), s.currency, { compact: true })}
+                          </T>
+                        ) : null}
+                      </View>
+                    }
+                    onPress={() => router.push({ pathname: '/split-bill', params: { id: s.id } })}
+                  />
+                </Pulse>
               );
             })}
           </Card>

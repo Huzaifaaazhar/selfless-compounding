@@ -6,6 +6,7 @@ import { MONTH_SHORT, buildMonths, lineTotal, type FillMode } from '@/lib/yearpl
 import { useCategories, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Card, Chip, Field, IconButton, Input, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { cell } from '@/ui/format';
 import { AmountField, CategoryField } from '@/ui/pickers';
@@ -48,14 +49,16 @@ export default function PlanLineScreen() {
     if (!name.trim()) return setError('Name the expense, e.g. Rent.');
     if (change && !(value > 0)) return setError('Enter an amount.');
     if (change && mode === 'pick' && picked.length === 0) return setError('Pick at least one month.');
+    const rid = existing?.id ?? newId();
     upsert('planLines', {
-      id: existing?.id ?? newId(),
+      id: rid,
       year,
       name: name.trim(),
       categoryId,
       months,
       sort: existing?.sort ?? data.planLines.filter((l) => l.year === year && !l.deleted).length,
     });
+    confirmed([`line:${rid}`]);
     router.back();
   };
 

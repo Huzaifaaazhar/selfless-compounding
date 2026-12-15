@@ -1,9 +1,10 @@
 /** Lightweight SVG charts (no charting dependency). */
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { formatMoney } from '@/lib/money';
 import { Row, T } from './components';
+import { MaskReveal } from './motion';
 import { space, useTheme } from './theme';
 
 export interface Slice {
@@ -22,7 +23,7 @@ function arc(cx: number, cy: number, r: number, start: number, end: number): str
   return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
 }
 
-export function Donut({ slices, size = 168, thickness = 22, currency, centerLabel }: { slices: Slice[]; size?: number; thickness?: number; currency: string; centerLabel?: string }) {
+function DonutInner({ slices, size = 168, thickness = 22, currency, centerLabel }: { slices: Slice[]; size?: number; thickness?: number; currency: string; centerLabel?: string }) {
   const { c } = useTheme();
   const [active, setActive] = useState<string | null>(null);
   const total = slices.reduce((a, s) => a + s.value, 0);
@@ -43,7 +44,7 @@ export function Donut({ slices, size = 168, thickness = 22, currency, centerLabe
             const end = angle + sweep - gap / 2;
             angle += sweep;
             if (sweep >= Math.PI * 2 - 0.001) {
-              return <Circle key={s.id} cx={cx} cy={cx} r={r} stroke={s.color} strokeWidth={thickness} fill="none" onPress={() => setActive(s.id)} />;
+              return <Circle key={s.id} cx={cx} cy={cx} r={r} stroke={s.color} strokeWidth={thickness} fill="none" opacity={active && active !== s.id ? 0.35 : 1} onPress={() => setActive(s.id)} />;
             }
             if (end <= start) return null;
             return (
@@ -54,6 +55,7 @@ export function Donut({ slices, size = 168, thickness = 22, currency, centerLabe
                 strokeWidth={active === s.id ? thickness + 6 : thickness}
                 strokeLinecap="butt"
                 fill="none"
+                opacity={active && active !== s.id ? 0.35 : 1}
                 onPress={() => setActive(active === s.id ? null : s.id)}
               />
             );
@@ -83,7 +85,7 @@ export interface BarGroup {
 }
 
 /** Paired bars (income vs expense) per month. */
-export function PairedBars({ data, currency, height = 150, colorA, colorB }: { data: BarGroup[]; currency: string; height?: number; colorA: string; colorB: string }) {
+function PairedBarsInner({ data, currency, height = 150, colorA, colorB }: { data: BarGroup[]; currency: string; height?: number; colorA: string; colorB: string }) {
   const { c } = useTheme();
   const [w, setW] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
@@ -141,7 +143,7 @@ export function PairedBars({ data, currency, height = 150, colorA, colorB }: { d
 }
 
 /** Cumulative spending line for the month, with an optional budget line. */
-export function PaceLine({ daily, budget, height = 110, color }: { daily: number[]; budget?: number; height?: number; color: string }) {
+function PaceLineInner({ daily, budget, height = 110, color }: { daily: number[]; budget?: number; height?: number; color: string }) {
   const { c } = useTheme();
   const [w, setW] = useState(0);
   const cum: number[] = [];
@@ -194,7 +196,7 @@ export function Legend({ items, currency, total }: { items: Slice[]; currency: s
 }
 
 /** One horizontal bar split into coloured segments, with an optional marker line (e.g. expected income). */
-export function StackedBar({
+function StackedBarInner({
   segments,
   height = 14,
   marker,
@@ -215,5 +217,40 @@ export function StackedBar({
       </View>
       {marker ? <View style={{ position: 'absolute', left: `${Math.min(99.5, (marker.at / scale) * 100)}%`, top: 0, bottom: 0, width: 3, borderRadius: 2, backgroundColor: marker.color }} /> : null}
     </View>
+  );
+}
+
+/* Every chart is drawn in through a mask rather than switched on. */
+
+export function Donut(props: ComponentProps<typeof DonutInner>) {
+  const size = props.size ?? 168;
+  return (
+    <MaskReveal width={size} style={{ width: size, alignSelf: 'center' }}>
+      <DonutInner {...props} />
+    </MaskReveal>
+  );
+}
+
+export function PairedBars(props: ComponentProps<typeof PairedBarsInner>) {
+  return (
+    <MaskReveal>
+      <PairedBarsInner {...props} />
+    </MaskReveal>
+  );
+}
+
+export function PaceLine(props: ComponentProps<typeof PaceLineInner>) {
+  return (
+    <MaskReveal>
+      <PaceLineInner {...props} />
+    </MaskReveal>
+  );
+}
+
+export function StackedBar(props: ComponentProps<typeof StackedBarInner>) {
+  return (
+    <MaskReveal>
+      <StackedBarInner {...props} />
+    </MaskReveal>
   );
 }

@@ -6,6 +6,7 @@ import type { Frequency } from '@/lib/types';
 import { useCategories, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Field, IconButton, Input, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -34,8 +35,9 @@ export default function RecurringEdit() {
     const v = parseAmount(amount);
     if (!v || v <= 0) return setError('Enter an amount.');
     const label = name.trim() || (categoryId ? map.get(categoryId)?.name : undefined) || 'Recurring';
+    const rid = existing?.id ?? newId();
     upsert('recurring', {
-      id: existing?.id ?? newId(),
+      id: rid,
       kind,
       name: label,
       amount: v,
@@ -47,6 +49,7 @@ export default function RecurringEdit() {
       nextDate: start,
       paused,
     });
+    confirmed([`rec:${rid}`]);
     router.back();
   };
 

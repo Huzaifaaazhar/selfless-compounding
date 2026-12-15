@@ -8,6 +8,7 @@ import { PRIORITY_LABEL } from '@/lib/yearplan';
 import { useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -45,7 +46,9 @@ export default function GoalScreen() {
     if (!t || t <= 0) return setError('Enter how much money it needs.');
     const s = (parseAmount(saved) ?? 0) + (parseAmount(add) ?? 0);
     if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return setError('Use YYYY-MM-DD for the date.');
-    upsert('goals', { id: existing?.id ?? newId(), name: name.trim(), target: t, saved: s, monthly: parseAmount(monthly) || undefined, currency, deadline: deadline || undefined, color, year, icon, priority });
+    const rid = existing?.id ?? newId();
+    upsert('goals', { id: rid, name: name.trim(), target: t, saved: s, monthly: parseAmount(monthly) || undefined, currency, deadline: deadline || undefined, color, year, icon, priority });
+    confirmed([`goal:${rid}`]);
     router.back();
   };
 

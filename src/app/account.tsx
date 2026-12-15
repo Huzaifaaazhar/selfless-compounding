@@ -6,6 +6,7 @@ import type { AccountType } from '@/lib/types';
 import { useAccounts, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, Row, Screen, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -37,7 +38,9 @@ export default function AccountScreen() {
 
   const save = () => {
     if (!name.trim()) return setError('Name the account.');
-    upsert('accounts', { id: existing?.id ?? newId(), name: name.trim(), type, currency, openingBalance: parseAmount(opening) ?? 0, color, archived });
+    const rid = existing?.id ?? newId();
+    upsert('accounts', { id: rid, name: name.trim(), type, currency, openingBalance: parseAmount(opening) ?? 0, color, archived });
+    confirmed([`account:${rid}`]);
     router.back();
   };
 

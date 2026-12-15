@@ -3,6 +3,7 @@ import { totalInBase } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
 import { useAccounts, useData, useRates } from '@/state/derived';
 import { Button, Card, ListRow, Money, Row, Screen, T } from '@/ui/components';
+import { Pulse } from '@/ui/motion';
 import { accountIcon } from '@/ui/pickers';
 import { space } from '@/ui/theme';
 
@@ -21,20 +22,21 @@ export default function AccountsScreen() {
       </Card>
       <Card style={{ paddingVertical: space.sm }}>
         {accounts.map((a) => (
-          <ListRow
-            key={a.id}
-            icon={accountIcon(a.type)}
-            iconColor={a.color}
-            title={a.name + (a.archived ? ' (archived)' : '')}
-            subtitle={`${a.type} · ${a.currency}`}
-            right={
-              <Row>
-                <Money amount={balances.get(a.id) ?? 0} currency={a.currency} kind="auto" />
-              </Row>
-            }
-            chevron
-            onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}
-          />
+          <Pulse key={a.id} id={`account:${a.id}`}>
+            <ListRow
+              icon={accountIcon(a.type)}
+              iconColor={a.color}
+              title={a.name + (a.archived ? ' (archived)' : '')}
+              subtitle={`${a.type} · ${a.currency}`}
+              right={
+                <Row>
+                  <Money amount={balances.get(a.id) ?? 0} currency={a.currency} kind="auto" />
+                </Row>
+              }
+              chevron
+              onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}
+            />
+          </Pulse>
         ))}
       </Card>
       <T v="small" faint>

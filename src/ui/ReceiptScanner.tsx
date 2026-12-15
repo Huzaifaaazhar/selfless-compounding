@@ -31,15 +31,18 @@ export function ScanReceiptButton({
   onApply,
   small,
   hint,
+  autoOpen,
 }: {
   currency: string;
   purpose: Purpose;
   onApply: (r: ReviewedReceipt) => void;
   small?: boolean;
   hint?: string;
+  /** Open the photo chooser straight away (used by the quick "Scan" action). */
+  autoOpen?: boolean;
 }) {
   const { c } = useTheme();
-  const [chooser, setChooser] = useState(false);
+  const [chooser, setChooser] = useState(!!autoOpen);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedReceipt | null>(null);

@@ -58,6 +58,26 @@ Drive, optionally end-to-end encrypted.
 - One or multiple payers; your share counts as your spending, the rest becomes "owed to you".
 - Per-currency balances, **fewest-payments settle-up** per group, record settlements, share a breakdown or reminder via WhatsApp etc.
 
+## Design principles
+
+The look and feel follow a short list of rules. Each one lives in one place so it stays consistent.
+
+| Principle | What it means here | Where |
+|---|---|---|
+| Light and dark | Both themes everywhere. **Light is the default**; the sun/moon button on Home and every tab header flips it (More › Theme also offers "System"). | `src/ui/theme.ts`, `ThemeToggle.tsx` |
+| Pulse to confirm success | Saving something pulses the thing that changed (balance, row, card) with a small scale and a green ring, plus a light haptic. A successful Drive sync pulses the cloud icon. | `Pulse`, `confirmed()` in `ui/motion.tsx` |
+| Expand the same element | Activity rows and the **+** button grow into their details and menu instead of opening a new screen, so the eye never loses them. | `ExpandRow`, `EntryRow.tsx`, `ExpandingFab.tsx` |
+| Crossfade icons with a blur | Icons that change (tab selected, sun/moon, plus/close, chevrons) crossfade through a short blur. | `MorphIcon` |
+| Rubber band past the edge | Scrolling lists bounce, sheets drag down to dismiss and stretch when pulled up, and swiping months on Home stretches at the current month. | `useSwipeNav`, `Sheet`, `lib/motion.ts` |
+| Reveal with masks | Charts wipe in left to right, progress bars slide in from behind their rounded mask, "More options" opens top to bottom. | `MaskReveal`, `Collapse` |
+| Stage the focus, dim the rest | Focusing a field dims the others, expanding a row dims its neighbours, opening the **+** menu dims the screen. | `FocusStage`, `Scrim` |
+| Frequency of use | The category, account and friend you use most come first, and the quick-add menu puts the action you use most nearest your thumb. | `lib/frequency.ts` |
+| Fitts's law | Tap targets are at least 44 points, primary buttons are full width at the bottom, the tab bar is taller, and the **+** sits in the thumb corner. | `MIN_TARGET`, `ui/components.tsx` |
+| Hick's law | Fewer choices at once: three salary splits (the rest behind "more"), advanced preferences and optional entry fields collapsed. | `MoreOptions` |
+| Doherty threshold | Every response is under 400 ms. Presses react instantly, animations last 90–340 ms, and a test checks the Home calculations stay far below the limit on 5,000 entries. | `DURATION`, `lib/__tests__/design.test.ts` |
+
+Motion respects the phone's "reduce motion" setting.
+
 ## Privacy model
 
 | What | Where it goes |

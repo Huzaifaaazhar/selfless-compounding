@@ -9,6 +9,7 @@ import { useData, useLedger, useRates } from '@/state/derived';
 import { useStore } from '@/state/store';
 import { StackedBar } from '@/ui/charts';
 import { Button, Card, Chip, Divider, IconBubble, IconButton, ProgressBar, Row, Screen, SectionHeader, Segmented, T } from '@/ui/components';
+import { Pulse } from '@/ui/motion';
 import { AmountField } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
 
@@ -52,13 +53,11 @@ export default function YearPlanScreen() {
   const plan = useMemo(() => buildYearPlan({ data, entries, rates, year }), [data, entries, rates, year]);
   const money = (v: number, compact = false) => formatMoney(v, base, { compact });
 
-  const statusText = (r: GoalRow) => (r.status === 'covered' ? 'Covered by your income' : r.status === 'partial' ? `Income covers ${money(r.funded, true)} of it` : 'Not covered by your income yet');
+  const statusText = (r: GoalRow) =>
+    r.status === 'covered' ? 'Covered by your income' : r.status === 'partial' ? `Income covers ${money(r.funded, true)} of it` : 'Not covered by your income yet';
   const statusColor = (r: GoalRow) => (r.status === 'covered' ? c.good : r.status === 'partial' ? c.warn : c.danger);
 
-  const segments = [
-    { id: 'survive', value: plan.survival.yearly, color: c.primary },
-    ...plan.goals.map((g) => ({ id: g.goal.id, value: g.need, color: g.goal.color })),
-  ];
+  const segments = [{ id: 'survive', value: plan.survival.yearly, color: c.primary }, ...plan.goals.map((g) => ({ id: g.goal.id, value: g.need, color: g.goal.color }))];
 
   return (
     <Screen>
@@ -103,7 +102,9 @@ export default function YearPlanScreen() {
           <Button title="Open the year grid" kind="secondary" small icon="table-edit" onPress={() => router.push('/year-budget')} />
         ) : (
           <T v="small" faint>
-            {plan.survival.basedOnMonths ? `Based on ${plan.survival.basedOnMonths} month${plan.survival.basedOnMonths === 1 ? '' : 's'} of your entries.` : 'Record some expenses first, or type the amount instead.'}
+            {plan.survival.basedOnMonths
+              ? `Based on ${plan.survival.basedOnMonths} month${plan.survival.basedOnMonths === 1 ? '' : 's'} of your entries.`
+              : 'Record some expenses first, or type the amount instead.'}
           </T>
         )}
         <Divider />
@@ -112,7 +113,9 @@ export default function YearPlanScreen() {
           <T v="h2">{money(plan.survival.yearly)}</T>
         </Row>
         <T v="small" muted>
-          {plan.survival.yearly > 0 ? `Earn at least this much in ${year} just to cover your living costs. Everything above it is a bonus.` : 'Enter your monthly expenses to see how much you must earn in a year to survive.'}
+          {plan.survival.yearly > 0
+            ? `Earn at least this much in ${year} just to cover your living costs. Everything above it is a bonus.`
+            : 'Enter your monthly expenses to see how much you must earn in a year to survive.'}
         </T>
       </Card>
 
@@ -150,44 +153,48 @@ export default function YearPlanScreen() {
         Anything beyond surviving is a plus — write down what it’s for and how much of the year’s money it needs.
       </T>
       {plan.goals.map((r) => (
-        <Card key={r.goal.id} onPress={() => router.push({ pathname: '/goal', params: { id: r.goal.id } })}>
-          <Row between>
-            <Row gap={space.md} style={{ flex: 1 }}>
-              <IconBubble icon={r.goal.icon ?? 'flag-checkered'} color={r.goal.color} size={38} />
-              <View style={{ flex: 1 }}>
-                <T v="h3" numberOfLines={1}>
-                  {r.goal.name}
-                </T>
-                <T v="small" faint>
-                  {PRIORITY_LABEL[r.goal.priority ?? 'want']}
-                </T>
-              </View>
+        <Pulse key={r.goal.id} id={`goal:${r.goal.id}`}>
+          <Card onPress={() => router.push({ pathname: '/goal', params: { id: r.goal.id } })}>
+            <Row between>
+              <Row gap={space.md} style={{ flex: 1 }}>
+                <IconBubble icon={r.goal.icon ?? 'flag-checkered'} color={r.goal.color} size={38} />
+                <View style={{ flex: 1 }}>
+                  <T v="h3" numberOfLines={1}>
+                    {r.goal.name}
+                  </T>
+                  <T v="small" faint>
+                    {PRIORITY_LABEL[r.goal.priority ?? 'want']}
+                  </T>
+                </View>
+              </Row>
+              <T v="money">{money(r.need)}</T>
             </Row>
-            <T v="money">{money(r.need)}</T>
-          </Row>
-          {r.saved > 0 ? <ProgressBar value={r.saved / Math.max(1, r.need)} color={r.goal.color} /> : null}
-          <T v="small" muted>
-            {r.saved > 0 ? `Saved ${money(r.saved, true)} of ${money(r.need, true)}` : 'Nothing saved yet'}
-            {r.remaining > 0 && plan.monthsLeft > 0 && r.monthly === 0 ? ` · put aside ${money(r.monthlyNeeded)} a month for the ${plan.monthsLeft} month${plan.monthsLeft === 1 ? '' : 's'} left` : ''}
-          </T>
-          {r.monthly > 0 ? (
-            <View style={{ gap: 2 }}>
-              <T v="small" color={r.onTrack ? c.good : c.warn}>
-                At {money(r.monthly)} a month you’ll have {money(r.projected)} by December {year}
-                {r.onTrack ? ' — on track.' : ` — ${money(r.shortBy)} short.`}
-              </T>
-              {!r.onTrack && r.monthsToTarget != null && r.etaMonth ? (
-                <T v="small" muted>
-                  At that pace you’d reach it in {r.monthsToTarget} months ({monthLabel(r.etaMonth, true)}), or put aside {money(r.monthlyNeeded)} a month to make {year}.
-                </T>
-              ) : null}
-            </View>
-          ) : plan.expectedYearly > 0 ? (
-            <T v="small" color={statusColor(r)}>
-              {statusText(r)}
+            {r.saved > 0 ? <ProgressBar value={r.saved / Math.max(1, r.need)} color={r.goal.color} /> : null}
+            <T v="small" muted>
+              {r.saved > 0 ? `Saved ${money(r.saved, true)} of ${money(r.need, true)}` : 'Nothing saved yet'}
+              {r.remaining > 0 && plan.monthsLeft > 0 && r.monthly === 0
+                ? ` · put aside ${money(r.monthlyNeeded)} a month for the ${plan.monthsLeft} month${plan.monthsLeft === 1 ? '' : 's'} left`
+                : ''}
             </T>
-          ) : null}
-        </Card>
+            {r.monthly > 0 ? (
+              <View style={{ gap: 2 }}>
+                <T v="small" color={r.onTrack ? c.good : c.warn}>
+                  At {money(r.monthly)} a month you’ll have {money(r.projected)} by December {year}
+                  {r.onTrack ? ' — on track.' : ` — ${money(r.shortBy)} short.`}
+                </T>
+                {!r.onTrack && r.monthsToTarget != null && r.etaMonth ? (
+                  <T v="small" muted>
+                    At that pace you’d reach it in {r.monthsToTarget} months ({monthLabel(r.etaMonth, true)}), or put aside {money(r.monthlyNeeded)} a month to make {year}.
+                  </T>
+                ) : null}
+              </View>
+            ) : plan.expectedYearly > 0 ? (
+              <T v="small" color={statusColor(r)}>
+                {statusText(r)}
+              </T>
+            ) : null}
+          </Card>
+        </Pulse>
       ))}
       <Row wrap>
         {IDEAS.map(([label, icon]) => (

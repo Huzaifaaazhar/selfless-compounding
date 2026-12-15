@@ -9,7 +9,8 @@ import { ALLOCATION_PRESETS, type AllocationPreset } from '@/lib/presets';
 import { useData, useLedger, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { StackedBar } from '@/ui/charts';
-import { Button, Card, Chip, Icon, IconBubble, Input, Row, Screen, SectionHeader, Segmented, T, Toggle } from '@/ui/components';
+import { Button, Card, Chip, Icon, IconBubble, Input, MoreOptions, Row, Screen, SectionHeader, Segmented, T, Toggle } from '@/ui/components';
+import { Pulse } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
@@ -74,6 +75,28 @@ export default function AllocationScreen() {
     setRev((r) => r + 1);
   };
 
+  const presetCard = (p: AllocationPreset) => {
+    const active = plan?.presetId === p.id;
+    return (
+      <Card key={p.id} onPress={() => apply(p)} style={active ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
+        <Row between>
+          <T v="h3">{p.name}</T>
+          {active ? (
+            <Icon name="check-circle" color={c.primary} />
+          ) : (
+            <T v="small" muted>
+              {p.summary}
+            </T>
+          )}
+        </Row>
+        <StackedBar segments={p.buckets.map((b, i) => ({ id: String(i), value: b.percent, color: b.color }))} height={10} />
+        <T v="small" muted>
+          {p.description}
+        </T>
+      </Card>
+    );
+  };
+
   return (
     <Screen>
       <Card>
@@ -112,33 +135,39 @@ export default function AllocationScreen() {
           <Card style={{ gap: space.md }}>
             <StackedBar segments={buckets.map((b, i) => ({ id: b.id, value: incomeBase > 0 ? amounts[i] : b.percent, color: b.color }))} height={16} />
             {buckets.map((b, i) => (
-              <Row key={`${b.id}:${rev}`} gap={space.md}>
-                <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }} onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })}>
-                  <IconBubble icon={b.icon} color={b.color} size={36} />
-                  <View style={{ flex: 1 }}>
-                    <T numberOfLines={1} bold>
-                      {b.name}
-                    </T>
-                    <T v="small" muted numberOfLines={1}>
-                      {(incomeBase > 0 ? formatMoney(amounts[i], base) : b.kind === 'save' ? 'saves' : 'spends') + (sourceOf(b) === 'amount' && b.amountCurrency && b.amountCurrency !== base ? ` (${formatMoney(b.amount ?? 0, b.amountCurrency)})` : '')}
-                    </T>
-                  </View>
-                </Pressable>
-                {sourceOf(b) === 'percent' ? (
-                  <View style={{ width: 104 }}>
-                    <PercentInput value={b.percent} onChange={(v) => setPercent(b.id, v)} />
-                  </View>
-                ) : (
-                  <Pressable onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })} style={{ width: 104, alignItems: 'flex-end' }}>
-                    <T v="small" color={c.primary} bold>
-                      {sourceOf(b) === 'amount' ? 'Amount' : sourceOf(b) === 'grid' ? 'Year grid' : 'Goal'}
-                    </T>
-                    <T v="small" faint>
-                      {incomeBase > 0 ? `${Math.round((amounts[i] / incomeBase) * 1000) / 10}%` : ''}
-                    </T>
+              <Pulse key={`${b.id}:${rev}`} id={`bucket:${b.id}`}>
+                <Row gap={space.md}>
+                  <Pressable
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
+                    onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })}
+                  >
+                    <IconBubble icon={b.icon} color={b.color} size={36} />
+                    <View style={{ flex: 1 }}>
+                      <T numberOfLines={1} bold>
+                        {b.name}
+                      </T>
+                      <T v="small" muted numberOfLines={1}>
+                        {(incomeBase > 0 ? formatMoney(amounts[i], base) : b.kind === 'save' ? 'saves' : 'spends') +
+                          (sourceOf(b) === 'amount' && b.amountCurrency && b.amountCurrency !== base ? ` (${formatMoney(b.amount ?? 0, b.amountCurrency)})` : '')}
+                      </T>
+                    </View>
                   </Pressable>
-                )}
-              </Row>
+                  {sourceOf(b) === 'percent' ? (
+                    <View style={{ width: 104 }}>
+                      <PercentInput value={b.percent} onChange={(v) => setPercent(b.id, v)} />
+                    </View>
+                  ) : (
+                    <Pressable onPress={() => router.push({ pathname: '/bucket', params: { id: b.id } })} style={{ width: 104, alignItems: 'flex-end' }}>
+                      <T v="small" color={c.primary} bold>
+                        {sourceOf(b) === 'amount' ? 'Amount' : sourceOf(b) === 'grid' ? 'Year grid' : 'Goal'}
+                      </T>
+                      <T v="small" faint>
+                        {incomeBase > 0 ? `${Math.round((amounts[i] / incomeBase) * 1000) / 10}%` : ''}
+                      </T>
+                    </Pressable>
+                  )}
+                </Row>
+              </Pulse>
             ))}
             {allPercent ? (
               <>
@@ -155,7 +184,12 @@ export default function AllocationScreen() {
                     <T v="small" color={c.danger}>
                       {remaining > 0 ? `${remaining}% is not assigned yet.` : `${-remaining}% too much — percentages should add up to 100.`}
                     </T>
-                    <Button title={`${remaining > 0 ? 'Add' : 'Take'} ${Math.abs(remaining)}% ${remaining > 0 ? 'to' : 'from'} ${buckets[largest].name}`} kind="secondary" small onPress={fixRemaining} />
+                    <Button
+                      title={`${remaining > 0 ? 'Add' : 'Take'} ${Math.abs(remaining)}% ${remaining > 0 ? 'to' : 'from'} ${buckets[largest].name}`}
+                      kind="secondary"
+                      small
+                      onPress={fixRemaining}
+                    />
                   </View>
                 ) : null}
               </>
@@ -176,7 +210,11 @@ export default function AllocationScreen() {
                   </T>
                 </Row>
                 <T v="small" faint>
-                  {Math.abs(unassigned) < 0.5 ? 'Every rupee of your salary has a purpose.' : unassigned > 0 ? 'Add a bucket or raise one to use the rest.' : 'You have planned more than you earn.'}
+                  {Math.abs(unassigned) < 0.5
+                    ? 'Every rupee of your salary has a purpose.'
+                    : unassigned > 0
+                      ? 'Add a bucket or raise one to use the rest.'
+                      : 'You have planned more than you earn.'}
                 </T>
               </>
             )}
@@ -191,21 +229,8 @@ export default function AllocationScreen() {
       ) : null}
 
       <SectionHeader title={buckets.length ? 'Switch to another split' : 'Pick a split to start'} />
-      {ALLOCATION_PRESETS.map((p) => {
-        const active = plan?.presetId === p.id;
-        return (
-          <Card key={p.id} onPress={() => apply(p)} style={active ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
-            <Row between>
-              <T v="h3">{p.name}</T>
-              {active ? <Icon name="check-circle" color={c.primary} /> : <T v="small" muted>{p.summary}</T>}
-            </Row>
-            <StackedBar segments={p.buckets.map((b, i) => ({ id: String(i), value: b.percent, color: b.color }))} height={10} />
-            <T v="small" muted>
-              {p.description}
-            </T>
-          </Card>
-        );
-      })}
+      {ALLOCATION_PRESETS.slice(0, 3).map(presetCard)}
+      {ALLOCATION_PRESETS.length > 3 ? <MoreOptions label={`${ALLOCATION_PRESETS.length - 3} more splits`}>{ALLOCATION_PRESETS.slice(3).map(presetCard)}</MoreOptions> : null}
       {!buckets.length ? <Button title="Start from scratch" kind="secondary" icon="plus" onPress={() => router.push('/bucket')} /> : null}
 
       {buckets.length ? (

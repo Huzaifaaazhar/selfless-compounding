@@ -6,6 +6,7 @@ import { formatMoney, parseAmount } from '@/lib/money';
 import { useCategories, useData, useLedger, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, IconButton, Screen, SelectSheet, T, PickerField } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -39,7 +40,9 @@ export default function BudgetScreen() {
     const v = parseAmount(amount);
     if (!categoryId) return setError('Choose a category.');
     if (!v || v <= 0) return setError('Enter a monthly amount.');
-    upsert('budgets', { id: existing?.id ?? newId(), categoryId, amount: v });
+    const rid = existing?.id ?? newId();
+    upsert('budgets', { id: rid, categoryId, amount: v });
+    confirmed([`budget:${rid}`]);
     router.back();
   };
 

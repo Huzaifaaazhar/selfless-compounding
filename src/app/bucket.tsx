@@ -8,11 +8,38 @@ import type { Bucket, BucketKind, BucketSource, BudgetGroup, CurrencyCode, ID } 
 import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CategoryMultiSheet, CurrencySheet } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
 
-const ICONS = ['home', 'party-popper', 'shield-check', 'timer-sand', 'chart-line', 'piggy-bank', 'cart', 'shopping', 'hand-heart', 'school', 'credit-card-clock', 'airplane', 'glass-cocktail', 'gift', 'laptop', 'car', 'ring', 'mosque', 'camera', 'medical-bag', 'baby-carriage', 'dumbbell', 'palm-tree', 'cash-multiple', 'flag-checkered'];
+const ICONS = [
+  'home',
+  'party-popper',
+  'shield-check',
+  'timer-sand',
+  'chart-line',
+  'piggy-bank',
+  'cart',
+  'shopping',
+  'hand-heart',
+  'school',
+  'credit-card-clock',
+  'airplane',
+  'glass-cocktail',
+  'gift',
+  'laptop',
+  'car',
+  'ring',
+  'mosque',
+  'camera',
+  'medical-bag',
+  'baby-carriage',
+  'dumbbell',
+  'palm-tree',
+  'cash-multiple',
+  'flag-checkered',
+];
 const COLORS = ['#2F6FBF', '#E8833A', '#2E9E5B', '#8E5BE8', '#2BA89A', '#E85A8B', '#C98712', '#5B6C8A', '#D64545', '#C25BE8'];
 const GROUPS: { value: BudgetGroup; label: string }[] = [
   { value: 'need', label: 'All needs' },
@@ -90,6 +117,7 @@ export default function BucketScreen() {
     };
     const buckets = existing ? (plan?.buckets ?? []).map((b) => (b.id === existing.id ? bucket : b)) : [...(plan?.buckets ?? []), bucket];
     setAllocation({ buckets, presetId: undefined });
+    confirmed([`bucket:${bucket.id}`]);
     router.back();
   };
 
@@ -122,7 +150,15 @@ export default function BucketScreen() {
         </T>
       </Row>
       <Field label="Name" error={error}>
-        <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Emergency fund, Guilt free, Hajj fund" autoFocus={!existing} />
+        <Input
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setError(null);
+          }}
+          placeholder="e.g. Emergency fund, Guilt free, Hajj fund"
+          autoFocus={!existing}
+        />
       </Field>
       <Field label="How much each month">
         <Segmented<BucketSource>
@@ -137,7 +173,10 @@ export default function BucketScreen() {
         />
       </Field>
       {source === 'percent' ? (
-        <Field label="Share of salary" hint={income > 0 && typedPercent ? `≈ ${formatMoney((income * typedPercent) / 100, base)} a month` : 'Add your monthly salary to see the amount.'}>
+        <Field
+          label="Share of salary"
+          hint={income > 0 && typedPercent ? `≈ ${formatMoney((income * typedPercent) / 100, base)} a month` : 'Add your monthly salary to see the amount.'}
+        >
           <Input value={percent} onChangeText={(t) => setPercent(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" suffix={<T muted>%</T>} />
         </Field>
       ) : null}
@@ -154,7 +193,8 @@ export default function BucketScreen() {
                 ? typedAmount
                   ? `No exchange rate for ${amountCurrency} yet — it counts as 0 until rates load.`
                   : 'Any currency — tap the code to change it.'
-                : `${amountCurrency !== base ? `= ${formatMoney(amountInBase, base)}` : ''}${amountCurrency !== base && income > 0 ? ' · ' : ''}${income > 0 ? `${Math.round((amountInBase / income) * 1000) / 10}% of your salary` : ''}` || 'Any currency — tap the code to change it.'
+                : `${amountCurrency !== base ? `= ${formatMoney(amountInBase, base)}` : ''}${amountCurrency !== base && income > 0 ? ' · ' : ''}${income > 0 ? `${Math.round((amountInBase / income) * 1000) / 10}% of your salary` : ''}` ||
+                  'Any currency — tap the code to change it.'
             }
           />
           <CurrencySheet visible={curOpen} onClose={() => setCurOpen(false)} value={amountCurrency} onSelect={setAmountCurrency} />
@@ -214,10 +254,24 @@ export default function BucketScreen() {
         </Row>
         <Row wrap>
           {categoryIds.map((cid) => (
-            <Chip key={cid} label={catMap.get(cid)?.name ?? 'Category'} icon="close" active color={catMap.get(cid)?.color} onPress={() => setCategoryIds(categoryIds.filter((x) => x !== cid))} />
+            <Chip
+              key={cid}
+              label={catMap.get(cid)?.name ?? 'Category'}
+              icon="close"
+              active
+              color={catMap.get(cid)?.color}
+              onPress={() => setCategoryIds(categoryIds.filter((x) => x !== cid))}
+            />
           ))}
         </Row>
-        <Button title={categoryIds.length ? `Categories (${categoryIds.length})` : 'Choose categories'} kind="secondary" small icon="shape" onPress={() => setPickCats(true)} style={{ alignSelf: 'flex-start' }} />
+        <Button
+          title={categoryIds.length ? `Categories (${categoryIds.length})` : 'Choose categories'}
+          kind="secondary"
+          small
+          icon="shape"
+          onPress={() => setPickCats(true)}
+          style={{ alignSelf: 'flex-start' }}
+        />
       </Field>
       <CategoryMultiSheet visible={pickCats} onClose={() => setPickCats(false)} selected={categoryIds} onChange={setCategoryIds} />
 

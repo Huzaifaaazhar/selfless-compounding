@@ -7,6 +7,7 @@ import type { Frequency } from '@/lib/types';
 import { useAccounts, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, Row, Screen, Segmented, T, Toggle } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -44,8 +45,9 @@ export default function SubscriptionScreen() {
     if (!name.trim()) return setError('Name the subscription, e.g. Netflix.');
     if (!value || value <= 0) return setError('Enter the amount that is charged.');
     if (!accountId) return setError('Choose the account or card it is charged to.');
+    const rid = existing?.id ?? newId();
     upsert('recurring', {
-      id: existing?.id ?? newId(),
+      id: rid,
       kind: 'expense',
       name: name.trim(),
       amount: value,
@@ -61,6 +63,7 @@ export default function SubscriptionScreen() {
       subscription: true,
       note: note.trim() || undefined,
     });
+    confirmed([`sub:${rid}`]);
     router.back();
   };
 

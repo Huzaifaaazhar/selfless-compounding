@@ -292,7 +292,7 @@ export function defaultSettings(baseCurrency: CurrencyCode, now: number): Settin
   return {
     baseCurrency,
     budgetMethod: '50-30-20',
-    theme: 'system',
+    theme: 'light',
     savingsTargetPct: 20,
     defaultTaxPct: 0,
     defaultServicePct: 0,

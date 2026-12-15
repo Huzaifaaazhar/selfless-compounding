@@ -1,12 +1,13 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { addMonths, currentMonth, friendlyDate, monthKey, monthLabel } from '@/lib/dates';
-import { unitLabel } from '@/lib/defaults';
 import { categoryLabel, rootCategory, type LedgerEntry } from '@/lib/ledger';
 import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useBase, useCategories, useLedger, useRates } from '@/state/derived';
-import { Chip, Empty, Fab, IconButton, Input, ListRow, Money, Row, SelectSheet, T } from '@/ui/components';
+import { Chip, Empty, ExpandGroup, IconButton, Input, Row, SelectSheet, T } from '@/ui/components';
+import { EntryRow } from '@/ui/EntryRow';
+import { ExpandingFab } from '@/ui/ExpandingFab';
+import { useQuickActions } from '@/ui/useQuickActions';
 import { space, useTheme } from '@/ui/theme';
 
 type KindFilter = 'all' | 'expense' | 'income' | 'transfer' | 'split';
@@ -24,6 +25,8 @@ export default function Activity() {
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [accountId, setAccountId] = useState<string | undefined>();
   const [sheet, setSheet] = useState<'category' | 'account' | null>(null);
+  const actions = useQuickActions();
+  const [rowOpen, setRowOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -74,7 +77,13 @@ export default function Activity() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
-        <Input placeholder="Search notes, categories, amounts…" value={q} onChangeText={setQ} autoCorrect={false} suffix={q ? <IconButton icon="close" size={18} onPress={() => setQ('')} /> : undefined} />
+        <Input
+          placeholder="Search notes, categories, amounts…"
+          value={q}
+          onChangeText={setQ}
+          autoCorrect={false}
+          suffix={q ? <IconButton icon="close" size={18} onPress={() => setQ('')} /> : undefined}
+        />
         <Row between>
           <Row gap={0}>
             <IconButton icon="chevron-left" label="Previous month" onPress={() => setMonth(month === 'all' ? currentMonth() : addMonths(month, -1))} />
@@ -104,65 +113,60 @@ export default function Activity() {
           ]}
           contentContainerStyle={{ gap: space.sm }}
           renderItem={({ item }) => {
-            if (item.key === 'category')
-              return <Chip label={item.label} icon="shape" active={!!cat} onPress={() => (cat ? setCategoryId(undefined) : setSheet('category'))} />;
-            if (item.key === 'account')
-              return <Chip label={item.label} icon="wallet" active={!!acct} onPress={() => (acct ? setAccountId(undefined) : setSheet('account'))} />;
+            if (item.key === 'category') return <Chip label={item.label} icon="shape" active={!!cat} onPress={() => (cat ? setCategoryId(undefined) : setSheet('category'))} />;
+            if (item.key === 'account') return <Chip label={item.label} icon="wallet" active={!!acct} onPress={() => (acct ? setAccountId(undefined) : setSheet('account'))} />;
             return <Chip label={item.label} active={kind === item.key} onPress={() => setKind(item.key as KindFilter)} />;
           }}
         />
       </View>
 
-      <FlatList
-        data={rows}
-        keyExtractor={(r) => (r.type === 'header' ? `h:${r.date}` : r.e.id)}
-        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 110 }}
-        ListEmptyComponent={<Empty icon="text-search" title={entries.length ? 'No matching entries' : 'Nothing recorded yet'} body={entries.length ? 'Try another month or clear filters.' : 'Tap + to add your first entry.'} />}
-        renderItem={({ item }) => {
-          if (item.type === 'header') {
-            return (
-              <Row between style={{ paddingTop: space.md, paddingBottom: 4 }}>
-                <T v="label" muted>
-                  {friendlyDate(item.date)}
-                </T>
-                {item.total > 0 ? (
-                  <T v="small" faint>
-                    −{formatMoney(item.total, base, { compact: true })}
-                  </T>
-                ) : null}
-              </Row>
-            );
-          }
-          const e = item.e;
-          const cc = catMap.get(e.categoryId ?? '');
-          const parts: string[] = [];
-          if (e.kind === 'transfer') parts.push(`${accountMap.get(e.accountId ?? '')?.name ?? '?'} → ${accountMap.get(e.toAccountId ?? '')?.name ?? '?'}`);
-          else {
-            if (e.note && e.title !== e.note) parts.push(e.note);
-            else if (e.note) parts.push(categoryLabel(catMap, e.categoryId));
-            if (e.accountId) parts.push(accountMap.get(e.accountId)?.name ?? '');
-          }
-          if (e.quantity) parts.push(`${e.quantity} ${unitLabel(e.unit)}`);
-          if (e.source === 'split') parts.push(`your share of ${formatMoney(e.billTotal ?? 0, e.currency, { compact: true })}`);
-          return (
-            <ListRow
-              icon={e.kind === 'transfer' ? 'swap-horizontal' : e.source === 'split' ? 'account-group' : cc?.icon ?? 'shape'}
-              iconColor={e.kind === 'transfer' ? c.info : cc?.color ?? c.textMuted}
-              title={e.title}
-              subtitle={parts.filter(Boolean).join(' · ')}
-              right={<Money amount={e.amount} currency={e.currency} kind={e.kind} />}
-              onPress={() => (e.source === 'split' ? router.push({ pathname: '/split-bill', params: { id: e.sourceId } }) : router.push({ pathname: '/transaction', params: { id: e.sourceId } }))}
+      <ExpandGroup onExpandedChange={setRowOpen}>
+        <FlatList
+          data={rows}
+          keyExtractor={(r) => (r.type === 'header' ? `h:${r.date}` : r.e.id)}
+          contentContainerStyle={{
+            paddingHorizontal: space.lg,
+            paddingBottom: 110,
+          }}
+          ListEmptyComponent={
+            <Empty
+              icon="text-search"
+              title={entries.length ? 'No matching entries' : 'Nothing recorded yet'}
+              body={entries.length ? 'Try another month or clear filters.' : 'Tap + to add your first entry.'}
             />
-          );
-        }}
-      />
+          }
+          renderItem={({ item }) => {
+            if (item.type === 'header') {
+              return (
+                <Row between style={{ paddingTop: space.md, paddingBottom: 4 }}>
+                  <T v="label" muted>
+                    {friendlyDate(item.date)}
+                  </T>
+                  {item.total > 0 ? (
+                    <T v="small" faint>
+                      −{formatMoney(item.total, base, { compact: true })}
+                    </T>
+                  ) : null}
+                </Row>
+              );
+            }
+            return <EntryRow e={item.e} />;
+          }}
+        />
+      </ExpandGroup>
 
       <SelectSheet
         visible={sheet === 'category'}
         onClose={() => setSheet(null)}
         title="Filter by category"
         searchable
-        options={parents.map((p) => ({ value: p.id, label: p.name, icon: p.icon, color: p.color, subtitle: p.kind === 'income' ? 'Income' : undefined }))}
+        options={parents.map((p) => ({
+          value: p.id,
+          label: p.name,
+          icon: p.icon,
+          color: p.color,
+          subtitle: p.kind === 'income' ? 'Income' : undefined,
+        }))}
         value={categoryId}
         onSelect={setCategoryId}
       />
@@ -170,11 +174,17 @@ export default function Activity() {
         visible={sheet === 'account'}
         onClose={() => setSheet(null)}
         title="Filter by account"
-        options={accounts.map((a) => ({ value: a.id, label: a.name, subtitle: a.currency, color: a.color, icon: 'wallet' }))}
+        options={accounts.map((a) => ({
+          value: a.id,
+          label: a.name,
+          subtitle: a.currency,
+          color: a.color,
+          icon: 'wallet',
+        }))}
         value={accountId}
         onSelect={setAccountId}
       />
-      <Fab onPress={() => router.push('/transaction')} />
+      <ExpandingFab actions={actions} hidden={rowOpen} />
     </View>
   );
 }

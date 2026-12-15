@@ -20,6 +20,8 @@ export interface Palette {
   info: string;
   track: string;
   overlay: string;
+  /** A faint wash for chips that sit on the solid primary colour. */
+  onPrimarySoft: string;
 }
 
 const light: Palette = {
@@ -41,6 +43,7 @@ const light: Palette = {
   info: '#2F6FBF',
   track: '#E4E9E6',
   overlay: 'rgba(0,0,0,0.4)',
+  onPrimarySoft: 'rgba(255,255,255,0.16)',
 };
 
 const dark: Palette = {
@@ -62,6 +65,7 @@ const dark: Palette = {
   info: '#6EA8F0',
   track: '#26302C',
   overlay: 'rgba(0,0,0,0.6)',
+  onPrimarySoft: 'rgba(0,0,0,0.14)',
 };
 
 export function useTheme(): { c: Palette; dark: boolean } {

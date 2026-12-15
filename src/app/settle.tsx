@@ -6,6 +6,7 @@ import { ME, type ID } from '@/lib/types';
 import { useData, usePeople } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconButton, Input, Row, Screen, SectionHeader, T } from '@/ui/components';
+import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
@@ -34,8 +35,9 @@ export default function SettleScreen() {
     const v = parseAmount(amount);
     if (!v || v <= 0) return setError('Enter an amount.');
     if (fromId === toId) return setError('Choose two different people.');
+    const rid = existing?.id ?? newId();
     upsert('settlements', {
-      id: existing?.id ?? newId(),
+      id: rid,
       fromId,
       toId,
       amount: v,
@@ -45,6 +47,7 @@ export default function SettleScreen() {
       accountId: involvesMe ? accountId : undefined,
       note: note.trim() || undefined,
     });
+    confirmed([`settle:${rid}`]);
     router.back();
   };
 
