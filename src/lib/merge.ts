@@ -4,6 +4,7 @@
  * newer `updatedAt`. Deletions are tombstones, so a delete on one phone wins
  * over an older edit on another. Settings merge as one unit.
  */
+import { recolorLegacy } from './palette';
 import { COLLECTIONS, type AppData, type Entity } from './types';
 
 function mergeList<T extends Entity>(a: T[], b: T[]): T[] {
@@ -59,7 +60,7 @@ export function normalizeData(raw: Partial<AppData> & { settings: AppData['setti
   for (const c of COLLECTIONS) {
     if (!Array.isArray((out as any)[c])) (out as any)[c] = [];
   }
-  return out;
+  return recolorLegacy(out);
 }
 
 export function isAppData(x: unknown): x is AppData {

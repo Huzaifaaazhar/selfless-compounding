@@ -17,7 +17,7 @@
     "android": {
       "package": "com.selflesscompounding.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B2D5B",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -60,7 +60,7 @@
       [
         "expo-notifications",
         {
-          "color": "#2236C4"
+          "color": "#0B2D5B"
         }
       ],
       "expo-status-bar",

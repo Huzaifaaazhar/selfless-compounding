@@ -30,7 +30,7 @@ const DRAWER: DrawerItem[] = [
 function ThemeRow() {
   const { dark } = useTheme();
   const updateSettings = useStore((s) => s.updateSettings);
-  const ink = dark ? '#EDF0FF' : '#FFFFFF';
+  const ink = dark ? '#EAF0F8' : '#FFFFFF';
   return (
     <Press
       accessibilityRole="button"

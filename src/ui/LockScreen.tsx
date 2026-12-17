@@ -109,7 +109,7 @@ export function PinPad({
         </Animated.View>
         <Text
           accessibilityLiveRegion="polite"
-          style={{ color: messageIsError ? (tone === 'light' ? '#FFD27A' : c.danger) : soft, fontSize: 14, textAlign: 'center', minHeight: 20 }}
+          style={{ color: messageIsError ? (tone === 'light' ? '#F2D98A' : c.danger) : soft, fontSize: 14, textAlign: 'center', minHeight: 20 }}
         >
           {message ?? ' '}
         </Text>

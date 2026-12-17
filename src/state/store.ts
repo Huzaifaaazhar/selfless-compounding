@@ -18,6 +18,7 @@ import * as drive from '@/services/drive';
 import { bundledRates, fetchRates, loadCachedRates, loadLocalRates, MAX_AGE_MS } from '@/services/rates';
 import { POLL_MS, shouldAutoSync } from '@/lib/autosync';
 import { DEFAULT_DEVICE } from '@/lib/devicePrefs';
+import { recolorLegacy } from '@/lib/palette';
 import { isOfflineError, retryDelayMs } from '@/lib/net';
 import { newerSnapshot } from '@/lib/rates';
 import { setPassphrase } from '@/services/secrets';
@@ -193,7 +194,7 @@ export const useStore = create<Store>((set, get) => {
         // prefers the backed-up settings and categories.
         data = createInitialData(detectCurrency(), newId(), 0);
       }
-      data = ensureDefaultCategories(runRecurring(data));
+      data = recolorLegacy(ensureDefaultCategories(runRecurring(data)));
       const rates = await loadLocalRates().catch(() => bundledRates());
       set({ data, rates, ready: true });
       persist(data);

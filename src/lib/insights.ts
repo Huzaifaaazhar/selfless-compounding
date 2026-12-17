@@ -2,6 +2,7 @@
  * Personalised tips computed on-device from the user's own numbers, plus a
  * library of general money tips. Nothing here leaves the phone.
  */
+import { TONE } from './palette';
 import { pairwiseWithMe } from './balances';
 import { allocationView } from './allocation';
 import { addMonths, daysInMonth, diffDays, monthKey, parseISODate, today } from './dates';
@@ -286,12 +287,30 @@ export function personalTips(args: {
       const name = r.bucket.name;
       if (r.bucket.kind === 'spend') {
         if (r.ratio >= 1) {
-          tips.push({ id: `alloc-over-${r.bucket.id}`, tone: 'alert', icon: 'alert-octagon', title: `${name} is used up`, body: `You've spent ${money(r.actual)} of the ${money(r.planned)} set aside for ${name.toLowerCase()} (${pct(r.ratio * 100)}).` });
+          tips.push({
+            id: `alloc-over-${r.bucket.id}`,
+            tone: 'alert',
+            icon: 'alert-octagon',
+            title: `${name} is used up`,
+            body: `You've spent ${money(r.actual)} of the ${money(r.planned)} set aside for ${name.toLowerCase()} (${pct(r.ratio * 100)}).`,
+          });
         } else if (r.ratio >= 0.8) {
-          tips.push({ id: `alloc-warn-${r.bucket.id}`, tone: 'warn', icon: 'alert', title: `${name} is at ${pct(r.ratio * 100)}`, body: `${money(r.planned - r.actual)} left of ${money(r.planned)} for the rest of the month.` });
+          tips.push({
+            id: `alloc-warn-${r.bucket.id}`,
+            tone: 'warn',
+            icon: 'alert',
+            title: `${name} is at ${pct(r.ratio * 100)}`,
+            body: `${money(r.planned - r.actual)} left of ${money(r.planned)} for the rest of the month.`,
+          });
         }
       } else if (isCurrent && dayOfMonth >= 20 && r.ratio < 0.5) {
-        tips.push({ id: `alloc-behind-${r.bucket.id}`, tone: 'info', icon: 'piggy-bank', title: `${name} is behind`, body: `Only ${money(r.actual)} of ${money(r.planned)} has gone to ${name.toLowerCase()} this month. Move it before it gets spent.` });
+        tips.push({
+          id: `alloc-behind-${r.bucket.id}`,
+          tone: 'info',
+          icon: 'piggy-bank',
+          title: `${name} is behind`,
+          body: `Only ${money(r.actual)} of ${money(r.planned)} has gone to ${name.toLowerCase()} this month. Move it before it gets spent.`,
+        });
       }
     }
   }
@@ -302,11 +321,29 @@ export function personalTips(args: {
     const yp = buildYearPlan({ data, entries, rates, year, todayStr });
     if (yp.survival.yearly > 0 && yp.expectedYearly > 0) {
       if (!yp.survivalCovered) {
-        tips.push({ id: 'year-survival', tone: 'alert', icon: 'scale-unbalanced', title: "Income doesn't cover living costs", body: `A year of living costs is ${money(yp.survival.yearly)} but expected income is ${money(yp.expectedYearly)}.` });
+        tips.push({
+          id: 'year-survival',
+          tone: 'alert',
+          icon: 'scale-unbalanced',
+          title: "Income doesn't cover living costs",
+          body: `A year of living costs is ${money(yp.survival.yearly)} but expected income is ${money(yp.expectedYearly)}.`,
+        });
       } else if (yp.goals.length && yp.surplus < 0) {
-        tips.push({ id: 'year-goals', tone: 'warn', icon: 'flag-checkered', title: `Your ${year} goals need more than your income allows`, body: `${money(-yp.surplus)} short — about ${money(-yp.surplus / 12)} more a month, or trim or reprioritise a goal.` });
+        tips.push({
+          id: 'year-goals',
+          tone: 'warn',
+          icon: 'flag-checkered',
+          title: `Your ${year} goals need more than your income allows`,
+          body: `${money(-yp.surplus)} short — about ${money(-yp.surplus / 12)} more a month, or trim or reprioritise a goal.`,
+        });
       } else if (yp.goals.length) {
-        tips.push({ id: 'year-ok', tone: 'good', icon: 'flag-checkered', title: `Income covers living costs and all ${yp.goals.length} goals`, body: `${money(yp.surplus)} to spare across ${year}.` });
+        tips.push({
+          id: 'year-ok',
+          tone: 'good',
+          icon: 'flag-checkered',
+          title: `Income covers living costs and all ${yp.goals.length} goals`,
+          body: `${money(yp.surplus)} to spare across ${year}.`,
+        });
       }
     }
   }
@@ -323,7 +360,7 @@ export function topCategories(summary: MonthSummary, data: AppData, n = 5): { id
     .slice(0, n)
     .map(([id, value]) => {
       const c = rootCategory(cats, id);
-      return { id, name: c?.name ?? 'Uncategorised', color: c?.color ?? '#9A9A9A', icon: c?.icon ?? 'help-circle', value };
+      return { id, name: c?.name ?? 'Uncategorised', color: c?.color ?? TONE.stone, icon: c?.icon ?? 'help-circle', value };
     });
 }
 
@@ -334,18 +371,38 @@ export const GENERAL_TIPS: { title: string; body: string; icon: string }[] = [
   { icon: 'shield-check', title: 'Build an emergency fund', body: 'Target 3–6 months of essential expenses in an account you do not touch for anything else.' },
   { icon: 'cart-off', title: 'The 48-hour rule', body: 'For any non-essential purchase, wait two days. If you still want it, buy it. Most impulse wants fade.' },
   { icon: 'repeat-off', title: 'Audit subscriptions', body: 'List every subscription. Cancel anything you have not used in the last month — you can always re-subscribe.' },
-  { icon: 'credit-card-off', title: 'Kill high-interest debt first', body: 'Pay minimums on everything, then throw every extra rupee at the highest-interest debt (the avalanche method).' },
-  { icon: 'food-variant', title: 'Plan meals, shop with a list', body: 'Planning the week\'s meals cuts food waste and impulse buys. Never grocery shop hungry.' },
+  {
+    icon: 'credit-card-off',
+    title: 'Kill high-interest debt first',
+    body: 'Pay minimums on everything, then throw every extra rupee at the highest-interest debt (the avalanche method).',
+  },
+  { icon: 'food-variant', title: 'Plan meals, shop with a list', body: "Planning the week's meals cuts food waste and impulse buys. Never grocery shop hungry." },
   { icon: 'calendar-check', title: 'Weekly 10-minute review', body: 'Once a week, check this dashboard: what did you spend, what is coming up, are budgets on track?' },
-  { icon: 'cash-multiple', title: 'Use envelopes for problem categories', body: 'Give categories you overspend in (eating out, shopping) a fixed monthly envelope. When it is empty, stop.' },
-  { icon: 'trending-up', title: 'Small amounts compound', body: 'Saving even a small amount every month and investing it lets growth compound over years. Start early, stay consistent.' },
+  {
+    icon: 'cash-multiple',
+    title: 'Use envelopes for problem categories',
+    body: 'Give categories you overspend in (eating out, shopping) a fixed monthly envelope. When it is empty, stop.',
+  },
+  {
+    icon: 'trending-up',
+    title: 'Small amounts compound',
+    body: 'Saving even a small amount every month and investing it lets growth compound over years. Start early, stay consistent.',
+  },
   { icon: 'account-group', title: 'Settle up quickly', body: 'Settle shared bills within a week. Small debts between friends are easy to forget and awkward to chase later.' },
   { icon: 'receipt', title: 'Check the bill', body: 'Before splitting, check the receipt for service charge already included — so you do not tip twice.' },
-  { icon: 'lightning-bolt', title: 'Cut fixed costs once, save every month', body: 'Renegotiating internet, phone or insurance saves money every month without any ongoing willpower.' },
+  {
+    icon: 'lightning-bolt',
+    title: 'Cut fixed costs once, save every month',
+    body: 'Renegotiating internet, phone or insurance saves money every month without any ongoing willpower.',
+  },
   { icon: 'gift', title: 'Plan for irregular expenses', body: 'Eid, weddings, birthdays and annual fees are predictable. Divide the yearly total by 12 and set it aside monthly.' },
   { icon: 'cash-lock', title: 'Avoid lifestyle creep', body: 'When income rises, raise your savings rate first. Increase spending with only part of the raise.' },
   { icon: 'scale', title: 'Compare unit prices', body: 'Recording quantity (kg, L, dozen) shows your true price per unit, making it easy to spot cheaper shops or pack sizes.' },
-  { icon: 'calendar-clock', title: 'Automate bills', body: 'Recurring entries for rent, internet and apps mean nothing is forgotten — and the true monthly cost is always visible.' },
+  {
+    icon: 'calendar-clock',
+    title: 'Automate bills',
+    body: 'Recurring entries for rent, internet and apps mean nothing is forgotten — and the true monthly cost is always visible.',
+  },
   { icon: 'target', title: 'Give savings a name', body: 'Goals with a name and date ("Umrah 2027", "New laptop") are far easier to stick to than a generic savings pot.' },
 ];
 

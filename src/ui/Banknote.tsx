@@ -31,12 +31,12 @@ const ROSETTE_BIG = rosette(150, 120, 26, 4.2, 5.5, 14, 14);
 const ROSETTE_SMALL = rosette(40, 130, 10, 3.2, 3, 9, 7);
 
 /**
- * The balance drawn as a banknote: engraved lines, a border inset from the edge, and a saffron
+ * The balance drawn as a banknote: engraved lines, a border inset from the edge, and a gold
  * security thread. It is the one decorative thing in the app, so everything near it stays plain.
  */
 export const Banknote = memo(function Banknote({ children }: { children: ReactNode }) {
   const { dark } = useTheme();
-  const paper = dark ? '#2A3DD0' : '#2236C4';
+  const paper = dark ? '#124079' : '#0B2D5B';
   const line = 'rgba(255,255,255,0.13)';
   return (
     // Solid drawing: the note is a physical object lying on the page. It casts the app's one shadow, and catches light on its top edge.
@@ -56,7 +56,7 @@ export const Banknote = memo(function Banknote({ children }: { children: ReactNo
           style={{ position: 'absolute', top: 7, left: 7, right: 7, bottom: 7, borderRadius: radius.note - 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }}
         />
         {/* The security thread. */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: '77%', width: 3, backgroundColor: 'rgba(245,184,0,0.9)' }} />
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: '77%', width: 3, backgroundColor: 'rgba(212,175,55,0.95)' }} />
         <View style={{ padding: space.xl, paddingVertical: space.xl, gap: space.xs }}>{children}</View>
       </View>
     </View>

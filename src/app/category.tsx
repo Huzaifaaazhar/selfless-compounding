@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { PICKER_COLORS } from '@/lib/palette';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { UNITS } from '@/lib/defaults';
@@ -64,7 +65,7 @@ const ICONS = [
   'tools',
   'shape',
 ];
-const COLORS = ['#E8833A', '#3A86E8', '#D64545', '#2BA89A', '#8E5BE8', '#E8C13A', '#8A6E4B', '#5B6C8A', '#E85A8B', '#C25BE8', '#2E9E5B', '#9A9A9A'];
+const COLORS = PICKER_COLORS;
 
 export default function CategoryScreen() {
   const { c } = useTheme();

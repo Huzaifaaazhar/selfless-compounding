@@ -165,7 +165,7 @@ function TabCell({
 }
 
 /**
- * The tab bar floats as a pill. The live tab sits in a saffron capsule that slides
+ * The tab bar floats as a pill. The live tab sits in a gold capsule that slides
  * between tabs, the whole pill shrinks on scroll, and it steps aside for the keyboard.
  */
 export function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {

@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { PICKER_COLORS } from '@/lib/palette';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { totalPercent } from '@/lib/allocation';
@@ -41,7 +42,7 @@ const ICONS = [
   'cash-multiple',
   'flag-checkered',
 ];
-const COLORS = ['#2F6FBF', '#E8833A', '#2E9E5B', '#8E5BE8', '#2BA89A', '#E85A8B', '#C98712', '#5B6C8A', '#D64545', '#C25BE8'];
+const COLORS = PICKER_COLORS;
 const GROUPS: { value: BudgetGroup; label: string }[] = [
   { value: 'need', label: 'All needs' },
   { value: 'want', label: 'All wants' },

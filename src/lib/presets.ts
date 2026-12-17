@@ -1,3 +1,4 @@
+import { TONE } from './palette';
 import type { Bucket } from './types';
 
 /**
@@ -16,14 +17,14 @@ export interface AllocationPreset {
 const SHORT_TERM = ['cat:saving', 'cat:saving:short-term-savings', 'cat:saving:savings-deposit', 'cat:saving:committee-bc'];
 const INVEST = ['cat:saving:stocks', 'cat:saving:mutual-funds', 'cat:saving:gold', 'cat:saving:crypto'];
 
-const BLUE = '#2F6FBF';
-const ORANGE = '#E8833A';
-const GREEN = '#2E9E5B';
-const PURPLE = '#8E5BE8';
-const TEAL = '#2BA89A';
-const PINK = '#E85A8B';
-const YELLOW = '#C98712';
-const GREY = '#5B6C8A';
+const BLUE = TONE.steel;
+const ORANGE = TONE.coral;
+const GREEN = TONE.jade;
+const PURPLE = TONE.plum;
+const TEAL = TONE.teal;
+const PINK = TONE.rose;
+const YELLOW = TONE.bronze;
+const GREY = TONE.slate;
 
 export const ALLOCATION_PRESETS: AllocationPreset[] = [
   {

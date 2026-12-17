@@ -23,7 +23,7 @@ export async function configureNotifications(): Promise<void> {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Reminders',
       importance: AndroidImportance.DEFAULT,
-      lightColor: '#2236C4',
+      lightColor: '#0B2D5B',
     }).catch(() => {});
   }
 }

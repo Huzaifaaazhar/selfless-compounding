@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Animated, RefreshControl, ScrollView, View } from 'react-native';
 import { addMonths, currentMonth, friendlyDate, monthLabel } from '@/lib/dates';
 import { personalTips, tipOfTheDay, topCategories } from '@/lib/insights';
+import { TONE } from '@/lib/palette';
 import { shouldNudgeBackup } from '@/lib/autosync';
 import { pickStandout } from '@/lib/motion';
 import { dueSoon, dueWords } from '@/lib/tracking';
@@ -48,7 +49,7 @@ export default function Home() {
     const net = totalInBase(balances, data, rates);
     const top = topCategories(thisMonth, data, 5);
     const rest = thisMonth.expense - top.reduce((a, x) => a + x.value, 0);
-    const cats = rest > 0.5 ? [...top, { id: 'other-rest', name: 'Everything else', color: '#9AA5A0', icon: 'dots-horizontal', value: rest }] : top;
+    const cats = rest > 0.5 ? [...top, { id: 'other-rest', name: 'Everything else', color: TONE.stone, icon: 'dots-horizontal', value: rest }] : top;
     const budgets = live(data.budgets);
     const budgetTotal = budgets.reduce((a, b) => a + b.amount, 0);
     const budgetSpent = budgets.reduce((a, b) => a + (thisMonth.byCategory.get(b.categoryId) ?? 0), 0);
@@ -139,7 +140,7 @@ export default function Home() {
                 ].map(([label, value]) => (
                   <View key={label as string} style={{ flex: 1, gap: 1 }}>
                     <NoteLabel>{label}</NoteLabel>
-                    <T v="h3" color="#FFFFFF" numberOfLines={1}>
+                    <T v="h3" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>
                       {formatMoney(value as number, base, { compact: true })}
                     </T>
                   </View>

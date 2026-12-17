@@ -473,8 +473,8 @@ export function useCountUp(value: number): number {
 
 /**
  * Marks the single most important row of a list. Everything else stays quiet, so
- * this one is the one remembered: a saffron edge grows down its side and it takes
- * a faint saffron tint. Use it on at most one item per list (see `pickStandout`).
+ * this one is the one remembered: a gold edge grows down its side and it takes
+ * a faint gold tint. Use it on at most one item per list (see `pickStandout`).
  */
 export function Standout({ active, children, radius = 16 }: { active: boolean; children: ReactNode; radius?: number }) {
   const { c } = useTheme();

@@ -3,6 +3,7 @@
  * (`cat:food`, `cat:food:milk`) so two phones that both start fresh and are
  * later synced end up with one copy of each default category, not two.
  */
+import { TONE } from './palette';
 import type { Account, AllocationPlan, AppData, BudgetGroup, Category, CategoryKind, CurrencyCode, Settings, Unit } from './types';
 
 type SubSpec = string | [name: string, unit?: Unit];
@@ -23,7 +24,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'food',
     name: 'Food',
     icon: 'food-apple',
-    color: '#E8833A',
+    color: TONE.coral,
     group: 'need',
     subs: [
       ['Bananas', 'dozen'],
@@ -75,7 +76,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'travel',
     name: 'Travel',
     icon: 'car',
-    color: '#3A86E8',
+    color: TONE.steel,
     group: 'need',
     subs: ['Bykea', 'inDrive', 'Uber', 'Careem', 'Yango', 'Rickshaw', 'Bus', 'Metro', 'Train', 'Car', 'Airplane', ['Fuel', 'l'], 'Parking', 'Tolls', 'Hotel'],
   },
@@ -83,7 +84,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'fitness',
     name: 'Fitness',
     icon: 'dumbbell',
-    color: '#D64545',
+    color: TONE.brick,
     group: 'want',
     subs: ['Gym fees', 'Gym accessories', ['Supplements', 'g'], 'Sports gear', 'Classes & coaching', 'Sports bookings'],
   },
@@ -91,7 +92,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'internet',
     name: 'Internet',
     icon: 'wifi',
-    color: '#2BA89A',
+    color: TONE.teal,
     group: 'need',
     subs: ['Internet fees', 'Mobile data package', 'Mobile balance'],
   },
@@ -99,7 +100,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'apps',
     name: 'Apps',
     icon: 'apps',
-    color: '#8E5BE8',
+    color: TONE.plum,
     group: 'want',
     subs: [
       'Netflix',
@@ -123,7 +124,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'bills',
     name: 'Bills & Utilities',
     icon: 'flash',
-    color: '#E8C13A',
+    color: TONE.gold,
     group: 'need',
     subs: ['Electricity', 'Gas', 'Water bill', 'Phone bill', 'TV / Cable'],
   },
@@ -131,7 +132,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'home',
     name: 'Home',
     icon: 'home',
-    color: '#8A6E4B',
+    color: TONE.sand,
     group: 'need',
     subs: ['Rent', 'Maintenance', 'Repairs', 'Furniture', 'Appliances', 'Cleaning supplies', 'Household help'],
   },
@@ -139,7 +140,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'vehicle',
     name: 'Vehicle',
     icon: 'motorbike',
-    color: '#5B6C8A',
+    color: TONE.slate,
     group: 'need',
     subs: ['Service & repairs', 'Tyres', 'Insurance', 'Token tax / registration', 'Car wash'],
   },
@@ -147,7 +148,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'health',
     name: 'Health',
     icon: 'medical-bag',
-    color: '#E85A8B',
+    color: TONE.rose,
     group: 'need',
     subs: ['Doctor', 'Medicine', 'Lab tests', 'Dental', 'Eye care', 'Health insurance'],
   },
@@ -155,7 +156,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'shopping',
     name: 'Shopping',
     icon: 'shopping',
-    color: '#C25BE8',
+    color: TONE.orchid,
     group: 'want',
     subs: ['Clothes', 'Shoes', 'Electronics', 'Accessories', 'Gadgets', 'Online orders'],
   },
@@ -163,7 +164,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'personal',
     name: 'Personal Care',
     icon: 'face-man-shimmer',
-    color: '#E89A5B',
+    color: TONE.clay,
     group: 'want',
     subs: ['Haircut', 'Toiletries', 'Skincare', 'Laundry', 'Perfume'],
   },
@@ -171,7 +172,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'education',
     name: 'Education',
     icon: 'school',
-    color: '#4B8A5B',
+    color: TONE.sage,
     group: 'need',
     subs: ['Tuition / fees', 'Books', 'Online courses', 'Stationery', 'Exams'],
   },
@@ -179,7 +180,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'entertainment',
     name: 'Entertainment',
     icon: 'movie-open',
-    color: '#E84A5F',
+    color: TONE.mauve,
     group: 'want',
     subs: ['Movies', 'Games', 'Events & concerts', 'Outings', 'Hobbies'],
   },
@@ -187,7 +188,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'family',
     name: 'Family & Gifts',
     icon: 'gift',
-    color: '#E86A3A',
+    color: TONE.peach,
     group: 'want',
     subs: ['Gifts', 'Eidi', 'Weddings', 'Family support', 'Kids'],
   },
@@ -195,7 +196,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'giving',
     name: 'Charity',
     icon: 'hand-heart',
-    color: '#3AB0E8',
+    color: TONE.sky,
     group: 'need',
     subs: ['Zakat', 'Sadqah', 'Donations'],
   },
@@ -203,7 +204,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'debt',
     name: 'Debt & Loans',
     icon: 'credit-card-clock',
-    color: '#7A7A7A',
+    color: TONE.graphite,
     group: 'savings',
     subs: ['Loan repayment', 'Credit card bill', 'Installments'],
   },
@@ -211,7 +212,7 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'saving',
     name: 'Savings & Investing',
     icon: 'piggy-bank',
-    color: '#2E9E5B',
+    color: TONE.jade,
     group: 'savings',
     subs: ['Savings deposit', 'Short-term savings', 'Committee (BC)', 'Stocks', 'Mutual funds', ['Gold', 'g'], 'Crypto', 'Emergency fund'],
   },
@@ -219,28 +220,36 @@ export const DEFAULT_CATEGORY_SPECS: CatSpec[] = [
     key: 'fees',
     name: 'Fees & Charges',
     icon: 'bank',
-    color: '#6A6A9A',
+    color: TONE.dusk,
     group: 'need',
     subs: ['Bank charges', 'Taxes', 'Fines', 'Government fees'],
   },
-  { key: 'other', name: 'Other', icon: 'dots-horizontal-circle', color: '#9A9A9A', group: 'want', subs: [] },
+  { key: 'other', name: 'Other', icon: 'dots-horizontal-circle', color: TONE.stone, group: 'want', subs: [] },
 
   // Income
   {
     key: 'salary',
     name: 'Salary',
     icon: 'briefcase',
-    color: '#2E9E5B',
+    color: TONE.jade,
     group: 'need',
     kind: 'income',
     subs: ['Monthly salary', 'Bonus', 'Overtime'],
   },
-  { key: 'freelance', name: 'Freelance', icon: 'laptop', color: '#3A86E8', group: 'need', kind: 'income', subs: ['Upwork', 'Fiverr', 'Direct clients'] },
-  { key: 'business', name: 'Business', icon: 'store', color: '#8E5BE8', group: 'need', kind: 'income', subs: ['Sales', 'Services'] },
-  { key: 'investment-income', name: 'Investment Income', icon: 'chart-line', color: '#2BA89A', group: 'need', kind: 'income', subs: ['Profit / interest', 'Dividends', 'Capital gains'] },
-  { key: 'gifts-in', name: 'Gifts Received', icon: 'gift-open', color: '#E86A3A', group: 'need', kind: 'income', subs: ['Eidi received', 'Gifts'] },
-  { key: 'refunds', name: 'Refunds', icon: 'cash-refund', color: '#5B6C8A', group: 'need', kind: 'income', subs: [] },
-  { key: 'other-income', name: 'Other Income', icon: 'cash-plus', color: '#9A9A9A', group: 'need', kind: 'income', subs: ['Sold something', 'Allowance'] },
+  { key: 'freelance', name: 'Freelance', icon: 'laptop', color: TONE.steel, group: 'need', kind: 'income', subs: ['Upwork', 'Fiverr', 'Direct clients'] },
+  { key: 'business', name: 'Business', icon: 'store', color: TONE.plum, group: 'need', kind: 'income', subs: ['Sales', 'Services'] },
+  {
+    key: 'investment-income',
+    name: 'Investment Income',
+    icon: 'chart-line',
+    color: TONE.teal,
+    group: 'need',
+    kind: 'income',
+    subs: ['Profit / interest', 'Dividends', 'Capital gains'],
+  },
+  { key: 'gifts-in', name: 'Gifts Received', icon: 'gift-open', color: TONE.peach, group: 'need', kind: 'income', subs: ['Eidi received', 'Gifts'] },
+  { key: 'refunds', name: 'Refunds', icon: 'cash-refund', color: TONE.slate, group: 'need', kind: 'income', subs: [] },
+  { key: 'other-income', name: 'Other Income', icon: 'cash-plus', color: TONE.stone, group: 'need', kind: 'income', subs: ['Sold something', 'Allowance'] },
 ];
 
 export function slug(s: string): string {
@@ -286,7 +295,7 @@ export function buildDefaultCategories(now: number): Category[] {
   return out;
 }
 
-export const ACCOUNT_COLORS = ['#2E9E5B', '#3A86E8', '#8E5BE8', '#E8833A', '#D64545', '#2BA89A', '#E8C13A', '#5B6C8A'];
+export const ACCOUNT_COLORS: string[] = [TONE.teal, TONE.steel, TONE.gold, TONE.coral, TONE.plum, TONE.sage, TONE.sky, TONE.slate];
 
 export function defaultSettings(baseCurrency: CurrencyCode, now: number): Settings {
   return {

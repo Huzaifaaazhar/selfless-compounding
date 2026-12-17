@@ -110,7 +110,7 @@ The second set. The numbers (curves, delays, spring settings, shadow levels) liv
 | Hick's law | Few choices at once, and the rest behind "More options". | `MoreOptions` |
 | Follow through | Things overshoot and settle: the tab capsule, the drawer, the toggle knob, the **+** menu, buttons springing back. | `SPRING` |
 | Arcs | Menu items swing in from the **+** button along a curve, the tab capsule lifts as it travels, and confetti flies in arcs. | `arcPoint()`, `arcSamples()` |
-| Von Restorff effect | Only one item in a list is different. The subscription due within 3 days gets a saffron edge and tint, and so does the budget that has used 85% or more. The saffron colour is kept for these, the **+** and the active tab. | `Standout`, `pickStandout()` |
+| Von Restorff effect | Only one item in a list is different. The subscription due within 3 days gets a gold edge and tint, and so does the budget that has used 85% or more. The gold colour is kept for these, the **+** and the active tab. | `Standout`, `pickStandout()` |
 | Timing | How long a move takes depends on how far it goes: a nearly closed drawer closes faster than a fully open one, a tall block opens slower than a short one. | `durationFor()` |
 | Interruptible motion | Nothing resets. Every animation starts from where it currently is, and dragging stops whatever is moving. Tap the **+** twice quickly, or grab the drawer mid-swing, and it reverses smoothly. | all of `motion.tsx`, `chrome.tsx` |
 | Secondary action | While you save an entry, the balance on Home also rolls to its new figure as the note pulses. | `useCountUp`, `NoteAmount` |
@@ -124,7 +124,7 @@ The app is built to feel like an app rather than a web page. All of it lives in 
 
 | Pattern | Where you see it |
 |---|---|
-| Floating pill | The tab bar is an icon-only pill. A saffron capsule slides to the active tab. |
+| Floating pill | The tab bar is an icon-only pill. A gold capsule slides to the active tab. |
 | Shrink on scroll | The pill and the **+** button shrink while you scroll down and return when you scroll up. |
 | Grows into a menu | The **+** button opens into its actions (`ExpandingFab`). |
 | Swipe between tabs | Swipe left or right on any tab. Swiping right on Home opens the drawer. |
@@ -134,7 +134,7 @@ The app is built to feel like an app rather than a web page. All of it lives in 
 | Collapsing title | Every screen has a large title that shrinks into the top bar as you scroll (`Screen title=...`). |
 | Swipe back anywhere | On pushed screens, drag right from anywhere to go back. |
 
-Look: ultramarine ink, a saffron accent, cool paper-grey ground, and Bricolage Grotesque for titles and figures (bundled, so it works offline). The Home balance is drawn as a banknote, with a rosette pattern and a saffron security thread (`src/ui/Banknote.tsx`).
+Look: a navy, teal, gold and grey palette (navy is the ink, teal means money in and good news, gold is the single highlight, grey is the ground; no bright blue), and Bricolage Grotesque for titles and figures (bundled, so it works offline). The Home balance is drawn as a banknote, with a rosette pattern and a gold security thread (`src/ui/Banknote.tsx`).
 
 ## Privacy model
 
