@@ -551,7 +551,11 @@ export function PushDrawer({ children, items, footer }: { children: ReactNode; i
             return (
               <Animated.View key={it.href} style={{ opacity: stage, transform: [{ translateX: stage.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) }] }}>
                 {it.section ? (
-                  <Text style={{ color: soft, fontFamily: font.displayMedium, fontSize: 13, paddingHorizontal: space.md, paddingTop: i === 0 ? 0 : space.lg, paddingBottom: space.xs }}>{it.section}</Text>
+                  <Text
+                    style={{ color: soft, fontFamily: font.displayMedium, fontSize: 13, paddingHorizontal: space.md, paddingTop: i === 0 ? 0 : space.lg, paddingBottom: space.xs }}
+                  >
+                    {it.section}
+                  </Text>
                 ) : null}
                 <Press
                   accessibilityRole="button"

@@ -413,6 +413,75 @@ export function Press({
   );
 }
 
+/**
+ * A button with a hard edge under its face, like a key. Pressed, the face drops
+ * into the edge (it travels exactly as far as the edge is thick); released, it
+ * springs back with a little follow through. This replaces the usual soft pill.
+ */
+export const KEY_EDGE = 4;
+
+export function Keycap({
+  face,
+  edge,
+  borderColor,
+  radius = 12,
+  minHeight = 52,
+  depth = KEY_EDGE,
+  style,
+  faceStyle,
+  children,
+  disabled,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: Omit<PressableProps, 'style' | 'children'> & {
+  face: string;
+  edge: string;
+  /** Draws an outline on the face (used by the outlined kind). */
+  borderColor?: string;
+  radius?: number;
+  minHeight?: number;
+  depth?: number;
+  /** Layout of the whole key: margins, flex, alignSelf. */
+  style?: StyleProp<ViewStyle>;
+  /** Layout of what is inside the face. */
+  faceStyle?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  const reduce = useReduceMotion();
+  const a = useAnimatedValue(0);
+  const down = () => Animated.timing(a, { toValue: 1, duration: reduce ? 0 : 55, easing: ease.out, useNativeDriver: NATIVE }).start();
+  const up = () => (reduce ? a.setValue(0) : Animated.spring(a, { toValue: 0, ...SPRING.follow, useNativeDriver: NATIVE }).start());
+  return (
+    <Pressable
+      {...rest}
+      disabled={disabled}
+      onPressIn={(e) => {
+        origin.x = e.nativeEvent?.pageX ?? origin.x;
+        origin.y = e.nativeEvent?.pageY ?? origin.y;
+        origin.at = Date.now();
+        down();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        up();
+        onPressOut?.(e);
+      }}
+      style={[{ backgroundColor: edge, borderRadius: radius, paddingBottom: depth, opacity: disabled ? 0.5 : 1 }, style]}
+    >
+      <Animated.View
+        style={[
+          { backgroundColor: face, borderRadius: radius, minHeight, borderWidth: borderColor ? 1.5 : 0, borderColor },
+          faceStyle,
+          { transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, depth] }) }] },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Staggering                                                          */
 /* ------------------------------------------------------------------ */

@@ -6,7 +6,7 @@ import { UNITS } from '@/lib/defaults';
 import type { BudgetGroup, CategoryKind, Unit } from '@/lib/types';
 import { useCategories, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
+import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T, Swatch } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { useTheme } from '@/ui/theme';
 import { goBack } from '@/ui/nav';
@@ -166,7 +166,7 @@ export default function CategoryScreen() {
           <Field label="Colour">
             <Row wrap>
               {COLORS.map((col) => (
-                <Chip key={col} label="●" color={col} active={color === col} onPress={() => setColor(col)} />
+                <Swatch key={col} color={col} active={color === col} onPress={() => setColor(col)} />
               ))}
             </Row>
           </Field>

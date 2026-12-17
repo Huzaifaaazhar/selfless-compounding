@@ -44,7 +44,19 @@ function DonutInner({ slices, size = 168, thickness = 22, currency, centerLabel 
             const end = angle + sweep - gap / 2;
             angle += sweep;
             if (sweep >= Math.PI * 2 - 0.001) {
-              return <Circle key={s.id} cx={cx} cy={cx} r={r} stroke={s.color} strokeWidth={thickness} fill="none" opacity={active && active !== s.id ? 0.35 : 1} onPress={() => setActive(s.id)} />;
+              return (
+                <Circle
+                  key={s.id}
+                  cx={cx}
+                  cy={cx}
+                  r={r}
+                  stroke={s.color}
+                  strokeWidth={thickness}
+                  fill="none"
+                  opacity={active && active !== s.id ? 0.35 : 1}
+                  onPress={() => setActive(s.id)}
+                />
+              );
             }
             if (end <= start) return null;
             return (
@@ -63,7 +75,7 @@ function DonutInner({ slices, size = 168, thickness = 22, currency, centerLabel 
       </Svg>
       <View style={{ position: 'absolute', alignItems: 'center', maxWidth: size - thickness * 2 - 8 }} pointerEvents="none">
         <T v="small" muted numberOfLines={1}>
-          {sel ? sel.label : centerLabel ?? 'Spent'}
+          {sel ? sel.label : (centerLabel ?? 'Spent')}
         </T>
         <T v="h3" numberOfLines={1}>
           {formatMoney(sel ? sel.value : total, currency, { compact: true })}
@@ -159,7 +171,15 @@ function PaceLineInner({ daily, budget, height = 110, color }: { daily: number[]
       {w > 0 ? (
         <Svg width={w} height={height}>
           {budget ? (
-            <Line x1={0} x2={w} y1={height - 4 - (budget / max) * (height - 8)} y2={height - 4 - (budget / max) * (height - 8)} stroke={c.warn} strokeWidth={1.5} strokeDasharray="5,4" />
+            <Line
+              x1={0}
+              x2={w}
+              y1={height - 4 - (budget / max) * (height - 8)}
+              y2={height - 4 - (budget / max) * (height - 8)}
+              stroke={c.warn}
+              strokeWidth={1.5}
+              strokeDasharray="5,4"
+            />
           ) : null}
           <Path d={area} fill={color} opacity={0.12} />
           <Path d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" />
@@ -234,26 +254,20 @@ export function Legend({ items, currency, total }: { items: Slice[]; currency: s
 }
 
 /** One horizontal bar split into coloured segments, with an optional marker line (e.g. expected income). */
-function StackedBarInner({
-  segments,
-  height = 14,
-  marker,
-}: {
-  segments: { id: string; value: number; color: string }[];
-  height?: number;
-  marker?: { at: number; color: string };
-}) {
+function StackedBarInner({ segments, height = 14, marker }: { segments: { id: string; value: number; color: string }[]; height?: number; marker?: { at: number; color: string } }) {
   const { c } = useTheme();
   const total = segments.reduce((a, s) => a + Math.max(0, s.value), 0);
   const scale = Math.max(total, marker?.at ?? 0, 1);
   return (
     <View style={{ height: height + 8, justifyContent: 'flex-end' }}>
       <View style={{ height, borderRadius: height / 2, backgroundColor: c.track, overflow: 'hidden', flexDirection: 'row' }}>
-        {segments.map((s) =>
-          s.value > 0 ? <View key={s.id} style={{ width: `${(s.value / scale) * 100}%`, height: '100%', backgroundColor: s.color }} /> : null,
-        )}
+        {segments.map((s) => (s.value > 0 ? <View key={s.id} style={{ width: `${(s.value / scale) * 100}%`, height: '100%', backgroundColor: s.color }} /> : null))}
       </View>
-      {marker ? <View style={{ position: 'absolute', left: `${Math.min(99.5, (marker.at / scale) * 100)}%`, top: 0, bottom: 0, width: 3, borderRadius: 2, backgroundColor: marker.color }} /> : null}
+      {marker ? (
+        <View
+          style={{ position: 'absolute', left: `${Math.min(99.5, (marker.at / scale) * 100)}%`, top: 0, bottom: 0, width: 3, borderRadius: 2, backgroundColor: marker.color }}
+        />
+      ) : null}
     </View>
   );
 }

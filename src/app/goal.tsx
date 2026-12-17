@@ -7,7 +7,7 @@ import type { GoalPriority } from '@/lib/types';
 import { PRIORITY_LABEL } from '@/lib/yearplan';
 import { useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
+import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T, Swatch } from '@/ui/components';
 import { confirmed, celebrate } from '@/ui/motion';
 import { goalReached } from '@/lib/motion';
 import { confirm } from '@/ui/confirm';
@@ -173,7 +173,7 @@ export default function GoalScreen() {
       <Field label="Colour">
         <Row wrap>
           {ACCOUNT_COLORS.map((col) => (
-            <Chip key={col} label="●" color={col} active={color === col} onPress={() => setColor(col)} />
+            <Swatch key={col} color={col} active={color === col} onPress={() => setColor(col)} />
           ))}
         </Row>
       </Field>

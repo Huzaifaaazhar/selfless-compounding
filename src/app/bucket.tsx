@@ -8,7 +8,7 @@ import { live } from '@/lib/ledger';
 import type { Bucket, BucketKind, BucketSource, BudgetGroup, CurrencyCode, ID } from '@/lib/types';
 import { useAccounts, useCategories, useData, useRates } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
+import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T, Swatch } from '@/ui/components';
 import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CategoryMultiSheet, CurrencySheet } from '@/ui/pickers';
@@ -297,7 +297,7 @@ export default function BucketScreen() {
       <Field label="Colour">
         <Row wrap>
           {COLORS.map((col) => (
-            <Chip key={col} label="●" color={col} active={color === col} onPress={() => setColor(col)} />
+            <Swatch key={col} color={col} active={color === col} onPress={() => setColor(col)} />
           ))}
         </Row>
       </Field>

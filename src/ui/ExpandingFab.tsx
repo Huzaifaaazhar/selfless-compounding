@@ -20,6 +20,9 @@ const ITEM_H = 56;
 const PAD = 8;
 const MENU_W = 272;
 const CLOSED_W = 118;
+const CLOSED_CORNER = 18;
+/** The hard bottom edge the button presses into while it is closed. */
+const EDGE = 5;
 
 /**
  * The add button. Tapping it does not open something new: the same round button
@@ -95,7 +98,7 @@ export function ExpandingFab({
   const growW = baseW.interpolate({ inputRange: [FACE, CLOSED_W], outputRange: [MENU_W - FACE, MENU_W - CLOSED_W] });
   const width = Animated.add(baseW, Animated.multiply(p, growW));
   const height = p.interpolate({ inputRange: [0, 1], outputRange: [FACE, openH] });
-  const corner = p.interpolate({ inputRange: [0, 1], outputRange: [FACE / 2, 24], extrapolate: 'clamp' });
+  const corner = p.interpolate({ inputRange: [0, 1], outputRange: [CLOSED_CORNER, 24], extrapolate: 'clamp' });
   const shape = {
     width,
     height,
@@ -104,10 +107,19 @@ export function ExpandingFab({
     transform: [{ scale: Animated.multiply(away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }), dip) }],
   };
   const shown = [...actions].reverse(); // first action sits at the bottom, nearest the thumb
+  // The hard edge fades as the button opens: a menu is a sheet, not a key.
+  const edgeShape = {
+    width,
+    height,
+    borderRadius: corner,
+    opacity: Animated.multiply(away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' })),
+    transform: [{ scale: Animated.multiply(away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }), dip) }],
+  };
 
   return (
     <>
       <Scrim visible={open} onPress={() => setOpen(false)} />
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.lg, bottom: dock - EDGE, backgroundColor: c.accentEdge }, edgeShape]} />
       <Animated.View
         style={[
           {

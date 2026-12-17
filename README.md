@@ -134,6 +134,8 @@ The app is built to feel like an app rather than a web page. All of it lives in 
 | Collapsing title | Every screen has a large title that shrinks into the top bar as you scroll (`Screen title=...`). |
 | Swipe back anywhere | On pushed screens, drag right from anywhere to go back. |
 
+Buttons are keycaps (`Keycap` in `src/ui/motion.tsx`, used by `Button`, `Fab`, the PIN keypad): a squarer face that sits on a hard, darker bottom edge and sinks into it when pressed, then springs back. Primary is a navy face, secondary an outlined one, danger a red one, and ghost is just underlined text with a gold rule. Segmented controls are one outlined bar with a solid active segment, chips are squared tags, switches have a square knob, and colour pickers are tiles with a ring and a tick (`Swatch`). Text on any filled colour picks navy or white by contrast (`onColor`).
+
 Look: a navy, teal, gold and grey palette (navy is the ink, teal means money in and good news, gold is the single highlight, grey is the ground; no bright blue), and Bricolage Grotesque for titles and figures (bundled, so it works offline). The Home balance is drawn as a banknote, with a rosette pattern and a gold security thread (`src/ui/Banknote.tsx`).
 
 ## Privacy model

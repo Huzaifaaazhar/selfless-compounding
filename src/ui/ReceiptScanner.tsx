@@ -128,7 +128,13 @@ export function ScanReceiptButton({
 
       <Sheet visible={pasting} onClose={() => setPasting(false)} title="Paste receipt text">
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }}>
-          <Input value={pasteText} onChangeText={setPasteText} multiline placeholder={'Chicken Karahi   1,800\nNaan x4   240\nGST 16%   326\nTotal   2,366'} style={{ minHeight: 160, textAlignVertical: 'top' }} />
+          <Input
+            value={pasteText}
+            onChangeText={setPasteText}
+            multiline
+            placeholder={'Chicken Karahi   1,800\nNaan x4   240\nGST 16%   326\nTotal   2,366'}
+            style={{ minHeight: 160, textAlignVertical: 'top' }}
+          />
           <Button
             title="Read text"
             disabled={!pasteText.trim()}

@@ -22,9 +22,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIM_OPACITY, DURATION, MIN_TARGET, SPRING, rubberBand, shouldDismiss } from '@/lib/motion';
 import { formatMoney } from '@/lib/money';
-import { FieldIdProvider, FocusStage, MorphIcon, Press, Pulse, Collapse, ease, recentOrigin, useDimmed, useFocusStage, useReduceMotion, useStableId } from './motion';
+import { FieldIdProvider, FocusStage, Keycap, MorphIcon, Press, Pulse, Collapse, ease, recentOrigin, useDimmed, useFocusStage, useReduceMotion, useStableId } from './motion';
 import { BackButton, HeaderBar, LargeTitle, MenuButton, TabbedContext, useHeaderInset, useScrollHeader, useSwipeBack, useTabSpace } from './chrome';
-import { elevation, font, radius, space, useTheme } from './theme';
+import { elevation, font, onColor, radius, space, useTheme } from './theme';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -277,33 +277,58 @@ export function Button({
   small?: boolean;
 }) {
   const { c } = useTheme();
-  const bg = { primary: c.primary, secondary: c.surfaceAlt, ghost: 'transparent', danger: c.danger }[kind];
-  const fg = { primary: c.primaryText, secondary: c.text, ghost: c.primary, danger: '#fff' }[kind];
+  const fg = { primary: c.primaryText, secondary: c.primary, ghost: c.primary, danger: c.dangerText }[kind];
+  const label = (
+    <>
+      {loading ? <ActivityIndicator color={fg} /> : icon ? <MorphIcon name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: font.display, fontSize: small ? 14 : 17, letterSpacing: -0.2 }}>{title}</Text>
+    </>
+  );
+  const inner: ViewStyle = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: small ? 14 : 22 };
+
+  // A quiet text action: underlined, no box. For the third choice on a screen.
+  if (kind === 'ghost') {
+    return (
+      <Press
+        accessibilityRole="button"
+        onPress={disabled || loading ? undefined : onPress}
+        disabled={disabled}
+        scaleTo={0.97}
+        style={[{ minHeight: MIN_TARGET, justifyContent: 'center' }, style]}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {loading ? <ActivityIndicator color={fg} /> : icon ? <MorphIcon name={icon} size={16} color={fg} /> : null}
+          <Text style={{ color: fg, fontFamily: font.display, fontSize: small ? 14 : 16, letterSpacing: -0.2, textDecorationLine: 'underline', textDecorationColor: c.accent }}>
+            {title}
+          </Text>
+        </View>
+      </Press>
+    );
+  }
+
+  const look =
+    kind === 'primary'
+      ? { face: c.primary, edge: c.primaryEdge, borderColor: undefined }
+      : kind === 'danger'
+        ? { face: c.danger, edge: c.dangerEdge, borderColor: undefined }
+        : { face: c.surface, edge: c.primary, borderColor: c.primary };
   return (
-    <Press
+    <Keycap
       accessibilityRole="button"
       onPress={disabled || loading ? undefined : onPress}
       disabled={disabled}
-      style={[
-        {
-          backgroundColor: bg,
-          borderRadius: radius.pill,
-          // Fitts: every button is at least 44 points tall, the main ones 52.
-          minHeight: small ? MIN_TARGET : 52,
-          paddingHorizontal: small ? 14 : 20,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-        },
-        style,
-      ]}
+      face={look.face}
+      edge={look.edge}
+      borderColor={look.borderColor}
+      radius={small ? 10 : 12}
+      depth={small ? 3 : 4}
+      // Fitts: every button is at least 44 points tall, the main ones 52.
+      minHeight={small ? MIN_TARGET - 3 : 52 - 4}
+      style={style}
+      faceStyle={inner}
     >
-      {loading ? <ActivityIndicator color={fg} /> : icon ? <MorphIcon name={icon} size={small ? 16 : 18} color={fg} /> : null}
-      <T v={small ? 'small' : 'h3'} color={fg}>
-        {title}
-      </T>
-    </Press>
+      {label}
+    </Keycap>
   );
 }
 
@@ -406,27 +431,34 @@ export function Segmented<T extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const { c } = useTheme();
+  // One outlined bar; the chosen part fills solid. Easy to see at a glance which one is on.
   return (
-    <View style={[{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: radius.md, padding: 3 }, style]}>
-      {options.map((o) => {
+    <View style={[{ flexDirection: 'row', borderRadius: 12, borderWidth: 1.5, borderColor: c.primary, overflow: 'hidden', backgroundColor: c.surface }, style]}>
+      {options.map((o, i) => {
         const active = o.value === value;
+        const fill = o.color ?? c.primary;
         return (
           <Press
             key={o.value}
             onPress={() => onChange(o.value)}
-            scaleTo={0.96}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            scaleTo={0.97}
+            dimTo={0.92}
             style={{
               flex: 1,
-              minHeight: MIN_TARGET - 4,
-              borderRadius: radius.sm + 2,
+              minHeight: MIN_TARGET,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: active ? c.surface : 'transparent',
+              paddingHorizontal: 4,
+              backgroundColor: active ? fill : 'transparent',
+              borderLeftWidth: i === 0 ? 0 : 1.5,
+              borderLeftColor: c.primary,
             }}
           >
-            <T v="small" bold={active} color={active ? (o.color ?? c.text) : c.textMuted}>
+            <Text numberOfLines={1} style={{ color: active ? onColor(fill) : c.text, fontFamily: active ? font.display : font.displayMedium, fontSize: 14, letterSpacing: -0.1 }}>
               {o.label}
-            </T>
+            </Text>
           </Press>
         );
       })}
@@ -437,26 +469,48 @@ export function Segmented<T extends string>({
 export function Chip({ label, active, onPress, icon, color }: { label: string; active?: boolean; onPress?: () => void; icon?: string; color?: string }) {
   const { c } = useTheme();
   const tint = color ?? c.primary;
+  const ink = active ? onColor(tint) : c.text;
+  // A tag, not a pill: squared corners, a clear outline, and solid when chosen.
   return (
     <Press
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
       hitSlop={{ top: 2, bottom: 2 }}
+      scaleTo={0.97}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 14,
+        paddingHorizontal: 13,
         minHeight: 40,
-        borderRadius: radius.pill,
-        borderWidth: 1,
+        borderRadius: 10,
+        borderWidth: 1.5,
         borderColor: active ? tint : c.border,
-        backgroundColor: active ? tint + '22' : c.surface,
+        backgroundColor: active ? tint : c.surface,
       }}
     >
-      {icon ? <MorphIcon name={icon} size={15} color={active ? tint : c.textMuted} /> : null}
-      <T v="small" color={active ? tint : c.text} bold={active}>
-        {label}
-      </T>
+      {icon ? <MorphIcon name={icon} size={15} color={active ? ink : c.textMuted} /> : null}
+      <Text style={{ color: ink, fontFamily: active ? font.display : font.displayMedium, fontSize: 14, letterSpacing: -0.1 }}>{label}</Text>
+    </Press>
+  );
+}
+
+/** A colour to pick: a solid tile, ringed and ticked when chosen. */
+export function Swatch({ color, active, onPress }: { color: string; active?: boolean; onPress?: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Press
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Colour ${color}`}
+      accessibilityState={{ selected: !!active }}
+      scaleTo={0.92}
+      style={{ width: 44, height: 44, borderRadius: 12, padding: 3, borderWidth: 2, borderColor: active ? c.text : 'transparent' }}
+    >
+      <View style={{ flex: 1, borderRadius: 8, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        {active ? <Icon name="check" size={18} color={onColor(color)} /> : null}
+      </View>
     </Press>
   );
 }
@@ -488,16 +542,26 @@ export function Toggle({ value, onChange, label, hint }: { value: boolean; onCha
       </View>
       <Animated.View
         style={{
-          width: 52,
+          width: 54,
           height: 32,
-          borderRadius: 16,
-          backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.track, c.primary], extrapolate: 'clamp' }),
+          borderRadius: 10,
+          borderWidth: 1.5,
+          borderColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.textFaint, c.good], extrapolate: 'clamp' }),
+          backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.track, c.good], extrapolate: 'clamp' }),
           padding: 3,
           justifyContent: 'center',
         }}
       >
         <Animated.View
-          style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }}
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 6,
+            backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.surface, '#FFFFFF'], extrapolate: 'clamp' }),
+            borderWidth: 1.5,
+            borderColor: x.interpolate({ inputRange: [0, 1], outputRange: [c.textFaint, '#FFFFFF'], extrapolate: 'clamp' }),
+            transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }) }],
+          }}
         />
       </Animated.View>
     </Press>
@@ -605,35 +669,23 @@ export function Empty({ icon, title, body, action, onAction }: { icon: string; t
 }
 
 export function Fab({ icon = 'plus', onPress, label }: { icon?: string; onPress: () => void; label?: string }) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   return (
-    <Press
+    <Keycap
+      accessibilityRole="button"
       accessibilityLabel={label ?? 'Add'}
       onPress={onPress}
-      scaleTo={0.94}
-      style={{
-        position: 'absolute',
-        right: space.lg,
-        bottom: space.lg,
-        height: 60,
-        minWidth: 60,
-        paddingHorizontal: label ? 22 : 0,
-        borderRadius: 30,
-        backgroundColor: c.accent,
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'row',
-        gap: 8,
-        ...elevation(3, dark),
-      }}
+      face={c.accent}
+      edge={c.accentEdge}
+      radius={18}
+      minHeight={56}
+      depth={5}
+      style={{ position: 'absolute', right: space.lg, bottom: space.lg }}
+      faceStyle={{ minWidth: 56, paddingHorizontal: label ? 20 : 0, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
     >
       <MorphIcon name={icon} size={26} color={c.accentText} />
-      {label ? (
-        <T v="h3" color={c.accentText}>
-          {label}
-        </T>
-      ) : null}
-    </Press>
+      {label ? <Text style={{ color: c.accentText, fontFamily: font.display, fontSize: 17, letterSpacing: -0.2 }}>{label}</Text> : null}
+    </Keycap>
   );
 }
 

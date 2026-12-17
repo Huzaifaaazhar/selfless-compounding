@@ -14,7 +14,7 @@ import { useAnimatedValue } from './anim';
 import { Icon } from './components';
 import { confirm } from './confirm';
 import * as feedback from './haptics';
-import { Press, ease, useReduceMotion } from './motion';
+import { Keycap, Press, ease, useReduceMotion } from './motion';
 import { font, radius, space, useTheme } from './theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -53,7 +53,8 @@ export function PinPad({
   const shake = useAnimatedValue(0);
   const ink = tone === 'light' ? '#FFFFFF' : c.text;
   const soft = tone === 'light' ? 'rgba(255,255,255,0.7)' : c.textMuted;
-  const keyBg = tone === 'light' ? 'rgba(255,255,255,0.14)' : c.surface;
+  const keyBg = tone === 'light' ? 'rgba(255,255,255,0.16)' : c.surface;
+  const keyEdge = tone === 'light' ? 'rgba(0,0,0,0.32)' : c.border;
 
   // Clearing the digits when a parent asks (a new step, a wrong PIN) is done while rendering, not in an effect.
   const [seen, setSeen] = useState({ resetKey, shakeKey });
@@ -83,17 +84,22 @@ export function PinPad({
   };
 
   const key = (label: ReactNode, onPress: () => void, a11y: string) => (
-    <Press
+    <Keycap
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
-      scaleTo={0.9}
-      style={{ width: 78, height: 78, borderRadius: 39, backgroundColor: keyBg, alignItems: 'center', justifyContent: 'center' }}
+      face={keyBg}
+      edge={keyEdge}
+      radius={18}
+      depth={5}
+      minHeight={62}
+      style={{ width: 82 }}
+      faceStyle={{ alignItems: 'center', justifyContent: 'center' }}
     >
       {label}
-    </Press>
+    </Keycap>
   );
-  const blank = <View style={{ width: 78, height: 78 }} />;
+  const blank = <View style={{ width: 82, height: 67 }} />;
 
   return (
     <View style={{ alignItems: 'center', gap: space.xl }}>

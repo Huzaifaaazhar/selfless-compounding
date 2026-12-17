@@ -6,7 +6,7 @@ import { parseAmount } from '@/lib/money';
 import type { AccountType } from '@/lib/types';
 import { useAccounts, useData } from '@/state/derived';
 import { newId, useStore } from '@/state/store';
-import { Button, Chip, Field, IconButton, Input, Row, Screen, T, Toggle } from '@/ui/components';
+import { Button, Chip, Field, IconButton, Input, Row, Screen, T, Toggle, Swatch } from '@/ui/components';
 import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
@@ -133,7 +133,7 @@ export default function AccountScreen() {
       <Field label="Colour">
         <Row wrap>
           {ACCOUNT_COLORS.map((col) => (
-            <Chip key={col} label="●" color={col} active={color === col} onPress={() => setColor(col)} />
+            <Swatch key={col} color={col} active={color === col} onPress={() => setColor(col)} />
           ))}
         </Row>
       </Field>

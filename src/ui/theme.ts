@@ -1,6 +1,9 @@
 import { useColorScheme } from 'react-native';
 import { useStore } from '@/state/store';
 import { elevationFor } from '@/lib/motion';
+import { onColor } from '@/lib/palette';
+
+export { onColor };
 
 export interface Palette {
   bg: string;
@@ -26,6 +29,12 @@ export interface Palette {
   /** The one live highlight: the "thread" in the ledger binding. Used sparingly. */
   accent: string;
   accentText: string;
+  /** The hard edge under a raised button: the darker colour you see below its face. */
+  primaryEdge: string;
+  accentEdge: string;
+  dangerEdge: string;
+  /** Text on a danger-coloured button. */
+  dangerText: string;
 }
 
 /**
@@ -55,6 +64,10 @@ const light: Palette = {
   onPrimarySoft: 'rgba(255,255,255,0.16)',
   accent: '#D4AF37',
   accentText: '#0B2D5B',
+  primaryEdge: '#041A3A',
+  accentEdge: '#9A7C1C',
+  dangerEdge: '#86291D',
+  dangerText: '#FFFFFF',
 };
 
 const dark: Palette = {
@@ -79,6 +92,10 @@ const dark: Palette = {
   onPrimarySoft: 'rgba(4,22,46,0.14)',
   accent: '#D4AF37',
   accentText: '#0B2D5B',
+  primaryEdge: '#157A70',
+  accentEdge: '#8F7219',
+  dangerEdge: '#B1473A',
+  dangerText: '#2A0A05',
 };
 
 export function useTheme(): { c: Palette; dark: boolean } {

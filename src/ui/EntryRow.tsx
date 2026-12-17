@@ -45,7 +45,9 @@ export function EntryRow({ e }: { e: LedgerEntry }) {
 
   const edit = () => router.push(isSplit ? { pathname: '/split-bill', params: { id: e.sourceId } } : { pathname: '/transaction', params: { id: e.sourceId } });
   const del = () =>
-    confirm(isSplit ? 'Delete this bill?' : 'Delete this entry?', isSplit ? 'Balances with friends will be recalculated.' : 'This cannot be undone.', () => remove(isSplit ? 'splits' : 'transactions', e.sourceId));
+    confirm(isSplit ? 'Delete this bill?' : 'Delete this entry?', isSplit ? 'Balances with friends will be recalculated.' : 'This cannot be undone.', () =>
+      remove(isSplit ? 'splits' : 'transactions', e.sourceId),
+    );
 
   return (
     <ExpandRow
