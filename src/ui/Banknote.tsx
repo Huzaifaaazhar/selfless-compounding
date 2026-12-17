@@ -1,6 +1,7 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { fitFontSize, fitToWidth } from '@/lib/fit';
 import { useCountUp } from './motion';
 import { elevation, font, radius, space, useTheme } from './theme';
 
@@ -74,10 +75,36 @@ export function NoteAmount({ value, format }: { value: number; format: (n: numbe
   const m = /^(.*\d)(\.\d{1,3})(.*)$/.exec(text);
   const whole = m ? m[1] + m[3] : text;
   const cents = m ? m[2] : '';
+  const size = fitFontSize(40, whole.length, 12, 0.6);
   return (
-    <Text numberOfLines={1} style={{ color: '#FFFFFF', fontFamily: font.displayHeavy, fontSize: 40, lineHeight: 46, letterSpacing: -1.5 }}>
+    <Text numberOfLines={1} style={{ color: '#FFFFFF', fontFamily: font.displayHeavy, fontSize: size, lineHeight: Math.round(size * 1.15), letterSpacing: -1.5 }}>
       {whole}
-      {cents ? <Text style={{ fontSize: 20, letterSpacing: 0, opacity: 0.8 }}>{cents}</Text> : null}
+      {cents ? <Text style={{ fontSize: size / 2, letterSpacing: 0, opacity: 0.8 }}>{cents}</Text> : null}
     </Text>
+  );
+}
+
+/**
+ * In / Out / Kept under the balance. Each column is as wide as its figure (so a long "Out" gets
+ * more room than a short "In"), and the whole row steps its size down if the figures are long.
+ * It stays left of the gold thread.
+ */
+export function NoteStats({ stats }: { stats: [string, string][] }) {
+  const [width, setWidth] = useState(0);
+  const gap = space.sm;
+  const total = stats.reduce((n, [, v]) => n + v.length, 0);
+  // Fit the figures to the row that was actually measured, not to a guess about the screen.
+  const size = fitToWidth(16, total, width - gap * (stats.length - 1));
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', marginTop: space.md, maxWidth: '72%', gap }}>
+      {stats.map(([label, value]) => (
+        <View key={label} style={{ flexGrow: value.length, flexShrink: 1, flexBasis: 0, gap: 1 }}>
+          <NoteLabel>{label}</NoteLabel>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#FFFFFF', fontFamily: font.display, fontSize: size }}>
+            {value}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }

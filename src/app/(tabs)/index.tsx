@@ -15,7 +15,7 @@ import { driveSupported } from '@/services/drive';
 import { useDevice } from '@/state/device';
 import { useStore } from '@/state/store';
 import { Donut, Legend, PaceLine, PairedBars } from '@/ui/charts';
-import { Banknote, NoteAmount, NoteLabel } from '@/ui/Banknote';
+import { Banknote, NoteAmount, NoteLabel, NoteStats } from '@/ui/Banknote';
 import { HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHeader, useTabSpace } from '@/ui/chrome';
 import { Button, Card, Empty, ExpandGroup, Icon, IconBubble, IconButton, ListRow, Money, ProgressBar, Row, SectionHeader, T } from '@/ui/components';
 import { EntryRow } from '@/ui/EntryRow';
@@ -132,20 +132,13 @@ export default function Home() {
                   Excludes {view.net.missing.join(', ')} (no exchange rate yet)
                 </T>
               ) : null}
-              <Row style={{ marginTop: space.md, maxWidth: '72%' }} gap={space.sm}>
-                {[
-                  ['In', view.thisMonth.income],
-                  ['Out', view.thisMonth.expense],
-                  ['Kept', view.thisMonth.net],
-                ].map(([label, value]) => (
-                  <View key={label as string} style={{ flex: 1, gap: 1 }}>
-                    <NoteLabel>{label}</NoteLabel>
-                    <T v="h3" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>
-                      {formatMoney(value as number, base, { compact: true })}
-                    </T>
-                  </View>
-                ))}
-              </Row>
+              <NoteStats
+                stats={[
+                  ['In', formatMoney(view.thisMonth.income, base, { compact: true })],
+                  ['Out', formatMoney(view.thisMonth.expense, base, { compact: true })],
+                  ['Kept', formatMoney(view.thisMonth.net, base, { compact: true })],
+                ]}
+              />
             </Banknote>
           </Pulse>
 
