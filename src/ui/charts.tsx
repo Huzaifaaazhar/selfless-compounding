@@ -172,6 +172,44 @@ function PaceLineInner({ daily, budget, height = 110, color }: { daily: number[]
   );
 }
 
+/** A value over time: one point per recorded date, spaced evenly. */
+function ValueLineInner({ values, height = 120, color, baseline }: { values: number[]; height?: number; color: string; baseline?: number }) {
+  const { c } = useTheme();
+  const [w, setW] = useState(0);
+  const pad = 6;
+  const lo = Math.min(...values, baseline ?? Infinity);
+  const hi = Math.max(...values, baseline ?? -Infinity);
+  const span = hi - lo || 1;
+  const y = (v: number) => pad + (1 - (v - lo) / span) * (height - pad * 2);
+  const pts = values.map((v, i) => [values.length === 1 ? w / 2 : (i / (values.length - 1)) * (w - pad * 2) + pad, y(v)] as const);
+  const d = pts.map(([px, py], i) => `${i ? 'L' : 'M'} ${px} ${py}`).join(' ');
+  const last = pts[pts.length - 1];
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 && pts.length ? (
+        <Svg width={w} height={height}>
+          {baseline != null ? <Line x1={0} x2={w} y1={y(baseline)} y2={y(baseline)} stroke={c.textFaint} strokeWidth={1.2} strokeDasharray="5,4" /> : null}
+          {pts.length > 1 ? <Path d={`${d} L ${last[0]} ${height} L ${pts[0][0]} ${height} Z`} fill={color} opacity={0.12} /> : null}
+          {pts.length > 1 ? <Path d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+          {pts.map(([px, py], i) => (
+            <Circle key={i} cx={px} cy={py} r={i === pts.length - 1 ? 5 : 3} fill={i === pts.length - 1 ? color : c.surface} stroke={color} strokeWidth={2} />
+          ))}
+        </Svg>
+      ) : (
+        <View style={{ height }} />
+      )}
+    </View>
+  );
+}
+
+export function ValueLine(props: ComponentProps<typeof ValueLineInner>) {
+  return (
+    <MaskReveal>
+      <ValueLineInner {...props} />
+    </MaskReveal>
+  );
+}
+
 export function Legend({ items, currency, total }: { items: Slice[]; currency: string; total: number }) {
   return (
     <View style={{ gap: 8 }}>

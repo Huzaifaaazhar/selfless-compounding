@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { totalPercent } from '@/lib/allocation';
@@ -12,6 +12,7 @@ import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CategoryMultiSheet, CurrencySheet } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 const ICONS = [
   'home',
@@ -118,7 +119,7 @@ export default function BucketScreen() {
     const buckets = existing ? (plan?.buckets ?? []).map((b) => (b.id === existing.id ? bucket : b)) : [...(plan?.buckets ?? []), bucket];
     setAllocation({ buckets, presetId: undefined });
     confirmed([`bucket:${bucket.id}`]);
-    router.back();
+    goBack();
   };
 
   return (
@@ -135,7 +136,7 @@ export default function BucketScreen() {
                   onPress={() =>
                     confirm('Delete this bucket?', 'Its share of your salary becomes unassigned.', () => {
                       setAllocation({ buckets: others, presetId: undefined });
-                      router.back();
+                      goBack();
                     })
                   }
                 />

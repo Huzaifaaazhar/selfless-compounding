@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { today } from '@/lib/dates';
 import { parseAmount } from '@/lib/money';
@@ -10,6 +10,7 @@ import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function RecurringEdit() {
   const { c } = useTheme();
@@ -50,7 +51,7 @@ export default function RecurringEdit() {
       paused,
     });
     confirmed([`rec:${rid}`]);
-    router.back();
+    goBack();
   };
 
   return (
@@ -65,7 +66,7 @@ export default function RecurringEdit() {
                   onPress={() =>
                     confirm('Delete recurring entry?', 'Entries already created are kept.', () => {
                       remove('recurring', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />
@@ -73,7 +74,14 @@ export default function RecurringEdit() {
             : undefined,
         }}
       />
-      <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense', color: c.expense }, { value: 'income', label: 'Income', color: c.income }]} />
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'expense', label: 'Expense', color: c.expense },
+          { value: 'income', label: 'Income', color: c.income },
+        ]}
+      />
       <Field label="Name">
         <Input value={name} onChangeText={setName} placeholder="e.g. Salary, Rent, PTCL internet, Netflix" />
       </Field>

@@ -12,6 +12,7 @@ import { Button, Card, Chip, Empty, Field, IconButton, Input, ListRow, Row, Scre
 import { confirm } from '@/ui/confirm';
 import { CurrencyField } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function GroupScreen() {
   const { c } = useTheme();
@@ -58,7 +59,7 @@ export default function GroupScreen() {
             onPress={() =>
               confirm('Delete group?', 'Bills in this group are kept, just ungrouped.', () => {
                 remove('groups', group.id);
-                router.back();
+                goBack();
               })
             }
           />

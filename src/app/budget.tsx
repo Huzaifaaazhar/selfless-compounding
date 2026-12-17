@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { addMonths, currentMonth } from '@/lib/dates';
 import { summarizeMonth } from '@/lib/ledger';
@@ -10,6 +10,7 @@ import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function BudgetScreen() {
   const { c } = useTheme();
@@ -43,7 +44,7 @@ export default function BudgetScreen() {
     const rid = existing?.id ?? newId();
     upsert('budgets', { id: rid, categoryId, amount: v });
     confirmed([`budget:${rid}`]);
-    router.back();
+    goBack();
   };
 
   return (
@@ -58,7 +59,7 @@ export default function BudgetScreen() {
                   onPress={() =>
                     confirm('Delete budget?', '', () => {
                       remove('budgets', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />

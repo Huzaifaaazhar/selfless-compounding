@@ -27,6 +27,10 @@ export interface Account extends Entity {
   openingBalance: number;
   color: string;
   archived?: boolean;
+  /** Credit cards only: the spending limit, and the days of the month the statement closes and payment is due. */
+  creditLimit?: number;
+  statementDay?: number;
+  dueDay?: number;
 }
 
 export type CategoryKind = 'expense' | 'income';
@@ -322,7 +326,96 @@ export interface AppData {
   splits: SplitExpense[];
   settlements: Settlement[];
   planLines: PlanLine[];
+  loans: Loan[];
+  loanPayments: LoanPayment[];
+  investments: Investment[];
+  investmentLogs: InvestmentLog[];
+  committees: Committee[];
+  committeePayments: CommitteePayment[];
   allocation?: AllocationPlan;
+}
+
+/* ---- Money tracking ------------------------------------------------ */
+
+/** Money you lent to someone, or money you borrowed. */
+export interface Loan extends Entity {
+  direction: 'lent' | 'borrowed';
+  /** Who the other side is (free text, e.g. "Ali" or "HBL"). */
+  who: string;
+  /** Optional label, e.g. "Car loan". */
+  name?: string;
+  currency: CurrencyCode;
+  principal: number;
+  date: ISODate;
+  dueDate?: ISODate;
+  /** The account the money left from (lent) or arrived in (borrowed). Leave empty to track without touching a balance. */
+  accountId?: ID;
+  note?: string;
+  closed?: boolean;
+}
+
+/** A repayment: money coming back to you (lent) or going out from you (borrowed). */
+export interface LoanPayment extends Entity {
+  loanId: ID;
+  date: ISODate;
+  amount: number;
+  accountId?: ID;
+  note?: string;
+}
+
+export type InvestmentKind = 'stocks' | 'fund' | 'crypto' | 'gold' | 'property' | 'savings' | 'other';
+
+export interface Investment extends Entity {
+  name: string;
+  kind: InvestmentKind;
+  currency: CurrencyCode;
+  note?: string;
+  archived?: boolean;
+}
+
+/**
+ * One line in an investment's history. `buy` and `sell` move money (and an
+ * account, when one is chosen); `value` records what the whole holding is
+ * worth on that date.
+ */
+export interface InvestmentLog extends Entity {
+  investmentId: ID;
+  date: ISODate;
+  kind: 'buy' | 'sell' | 'value';
+  amount: number;
+  accountId?: ID;
+  note?: string;
+}
+
+/** A committee (BC / kameti): everyone pays in each month and one member takes the pot. */
+export interface Committee extends Entity {
+  name: string;
+  currency: CurrencyCode;
+  /** What you pay each month. */
+  installment: number;
+  /** Number of members, which is also the number of months. */
+  members: number;
+  /** First month, as YYYY-MM. */
+  startMonth: string;
+  /** Which month you receive the pot, counted from 1. */
+  myTurn: number;
+  /** Day of the month the installment is due (1-28). */
+  dueDay: number;
+  /** Defaults to installment x members. */
+  payout?: number;
+  accountId?: ID;
+  note?: string;
+  closed?: boolean;
+}
+
+export interface CommitteePayment extends Entity {
+  committeeId: ID;
+  kind: 'paid' | 'received';
+  /** The committee month this belongs to (YYYY-MM). */
+  month: string;
+  date: ISODate;
+  amount: number;
+  accountId?: ID;
 }
 
 export type CollectionName = Exclude<keyof AppData, 'schemaVersion' | 'datasetId' | 'settings' | 'allocation'>;
@@ -339,6 +432,12 @@ export const COLLECTIONS: CollectionName[] = [
   'splits',
   'settlements',
   'planLines',
+  'loans',
+  'loanPayments',
+  'investments',
+  'investmentLogs',
+  'committees',
+  'committeePayments',
 ];
 
 export type CollectionItem<C extends CollectionName> = AppData[C][number];

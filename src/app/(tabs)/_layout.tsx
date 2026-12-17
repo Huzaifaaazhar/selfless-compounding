@@ -7,16 +7,23 @@ import { font, space, useTheme } from '@/ui/theme';
 
 /** Everything that is not one of the five main places lives in the drawer. */
 const DRAWER: DrawerItem[] = [
-  { icon: 'wallet-outline', label: 'Accounts', href: '/accounts' },
-  { icon: 'shape-outline', label: 'Categories', href: '/categories' },
+  { icon: 'wallet-outline', label: 'Accounts', href: '/accounts', section: 'Money' },
+  { icon: 'scale-balance', label: 'Net worth', href: '/networth' },
+  { icon: 'credit-card-outline', label: 'Credit cards', href: '/cards' },
+  { icon: 'hand-coin-outline', label: 'Loans & debts', href: '/loans' },
+  { icon: 'trending-up', label: 'Investments', href: '/investments' },
+  { icon: 'account-group-outline', label: 'Committees', href: '/committees' },
+  { icon: 'shape-outline', label: 'Categories', href: '/categories', section: 'Spending' },
   { icon: 'credit-card-clock-outline', label: 'Subscriptions', href: '/subscriptions' },
   { icon: 'repeat', label: 'Recurring', href: '/recurring' },
-  { icon: 'chart-donut', label: 'Salary split', href: '/allocation' },
+  { icon: 'chart-donut', label: 'Salary split', href: '/allocation', section: 'Planning' },
   { icon: 'flag-checkered', label: 'Year plan & goals', href: '/year-plan' },
   { icon: 'table-edit', label: 'Year budget grid', href: '/year-budget' },
-  { icon: 'currency-usd', label: 'Exchange rates', href: '/rates' },
   { icon: 'lightbulb-on-outline', label: 'Money tips', href: '/tips' },
+  { icon: 'bell-outline', label: 'Reminders', href: '/reminders', section: 'App' },
+  { icon: 'lock-outline', label: 'App lock', href: '/app-lock' },
   { icon: 'google-drive', label: 'Backup & sync', href: '/sync' },
+  { icon: 'currency-usd', label: 'Exchange rates', href: '/rates' },
   { icon: 'shield-lock-outline', label: 'How your data is handled', href: '/privacy' },
 ];
 

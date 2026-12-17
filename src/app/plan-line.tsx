@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { formatMoney, parseAmount } from '@/lib/money';
@@ -11,6 +11,7 @@ import { confirm } from '@/ui/confirm';
 import { cell } from '@/ui/format';
 import { AmountField, CategoryField } from '@/ui/pickers';
 import { space, useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 const MODE_HELP: Record<FillMode, string> = {
   monthly: 'The same amount every month — rent, internet, a subscription.',
@@ -59,7 +60,7 @@ export default function PlanLineScreen() {
       sort: existing?.sort ?? data.planLines.filter((l) => l.year === year && !l.deleted).length,
     });
     confirmed([`line:${rid}`]);
-    router.back();
+    goBack();
   };
 
   return (
@@ -76,7 +77,7 @@ export default function PlanLineScreen() {
                   onPress={() =>
                     confirm('Delete this expense?', 'It will be removed from the year.', () => {
                       remove('planLines', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />
@@ -85,7 +86,14 @@ export default function PlanLineScreen() {
         }}
       />
       <Field label="Expense" error={error}>
-        <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Rent, School fees, Internet, Car insurance" />
+        <Input
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setError(null);
+          }}
+          placeholder="e.g. Rent, School fees, Internet, Car insurance"
+        />
       </Field>
       <CategoryField
         kind="expense"
@@ -117,7 +125,10 @@ export default function PlanLineScreen() {
             big
             label={mode === 'monthly' ? 'Amount per month' : mode === 'yearly' ? 'Total for the year' : 'Amount in each picked month'}
             value={amount}
-            onChange={(t) => { setAmount(t); setError(null); }}
+            onChange={(t) => {
+              setAmount(t);
+              setError(null);
+            }}
             currency={base}
             hint={mode === 'yearly' && value > 0 ? `≈ ${formatMoney(value / (12 - start), base)} a month` : 'Tip: you can type sums like 40000+5000'}
           />

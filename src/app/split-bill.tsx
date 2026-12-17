@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { today } from '@/lib/dates';
@@ -15,6 +15,7 @@ import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { radius, space, useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 interface DraftItem {
   id: string;
@@ -63,7 +64,8 @@ export default function SplitBillScreen() {
     })) ?? [],
   );
   const ch = existing?.charges ?? {};
-  const toDraft = (x?: { type: ChargeType; value: number }, fallbackPct?: number): DraftCharge => (x ? { type: x.type, value: String(x.value) } : { type: 'percent', value: fallbackPct ? String(fallbackPct) : '' });
+  const toDraft = (x?: { type: ChargeType; value: number }, fallbackPct?: number): DraftCharge =>
+    x ? { type: x.type, value: String(x.value) } : { type: 'percent', value: fallbackPct ? String(fallbackPct) : '' };
   const [discount, setDiscount] = useState<DraftCharge>(toDraft(ch.discount));
   const [tax, setTax] = useState<DraftCharge>(toDraft(ch.tax, existing ? undefined : data.settings.defaultTaxPct));
   const [service, setService] = useState<DraftCharge>(toDraft(ch.service, existing ? undefined : data.settings.defaultServicePct));
@@ -72,7 +74,9 @@ export default function SplitBillScreen() {
   const [fee, setFee] = useState(ch.fee ? String(ch.fee) : '');
   const [feeEqual, setFeeEqual] = useState(ch.feeSplitEqually ?? true);
   const [billTotal, setBillTotal] = useState(ch.billTotal ? String(ch.billTotal) : '');
-  const [showCharges, setShowCharges] = useState(!!(ch.discount || ch.tax || ch.service || ch.tip || ch.fee || ch.billTotal) || !!data.settings.defaultTaxPct || !!data.settings.defaultServicePct);
+  const [showCharges, setShowCharges] = useState(
+    !!(ch.discount || ch.tax || ch.service || ch.tip || ch.fee || ch.billTotal) || !!data.settings.defaultTaxPct || !!data.settings.defaultServicePct,
+  );
   const [multiPay, setMultiPay] = useState((existing?.payers.length ?? 1) > 1);
   const [payer, setPayer] = useState<ID>(existing?.payers[0]?.personId ?? ME);
   const [payAmounts, setPayAmounts] = useState<Record<ID, string>>(Object.fromEntries((existing?.payers ?? []).map((p) => [p.personId, String(p.amount)])));
@@ -117,7 +121,8 @@ export default function SplitBillScreen() {
   const numericValues = useMemo(() => Object.fromEntries(participants.map((p) => [p, num(values[p] ?? '')])), [values, participants]);
 
   const result = useMemo(
-    () => computeSplit({ currency, mode, participantIds: participants, baseAmount: num(baseAmount), values: numericValues, items: builtItems, charges: showCharges ? charges : {} }),
+    () =>
+      computeSplit({ currency, mode, participantIds: participants, baseAmount: num(baseAmount), values: numericValues, items: builtItems, charges: showCharges ? charges : {} }),
     [currency, mode, participants, baseAmount, numericValues, builtItems, charges, showCharges],
   );
 
@@ -196,12 +201,18 @@ export default function SplitBillScreen() {
       note: note.trim() || undefined,
     });
     confirmed([`split:${rid}`]);
-    router.back();
+    goBack();
   };
 
   const shareText = () => {
     const lines = [`🧾 ${title.trim() || 'Shared bill'} — ${formatMoney(result.total, currency)}`];
-    const charged = [result.tax && `tax ${formatMoney(result.tax, currency)}`, result.service && `service ${formatMoney(result.service, currency)}`, result.tip && `tip ${formatMoney(result.tip, currency)}`, result.fee && `fees ${formatMoney(result.fee, currency)}`, result.discount && `discount −${formatMoney(result.discount, currency)}`].filter(Boolean);
+    const charged = [
+      result.tax && `tax ${formatMoney(result.tax, currency)}`,
+      result.service && `service ${formatMoney(result.service, currency)}`,
+      result.tip && `tip ${formatMoney(result.tip, currency)}`,
+      result.fee && `fees ${formatMoney(result.fee, currency)}`,
+      result.discount && `discount −${formatMoney(result.discount, currency)}`,
+    ].filter(Boolean);
     if (charged.length) lines.push(`Includes ${charged.join(', ')}`);
     lines.push('');
     for (const p of result.people) lines.push(`• ${name(p.personId)}: ${formatMoney(p.total, currency)}`);
@@ -216,7 +227,15 @@ export default function SplitBillScreen() {
         <View style={{ flex: 1 }}>
           <Input value={d.value} onChangeText={(v) => set({ ...d, value: v })} keyboardType="decimal-pad" placeholder="0" />
         </View>
-        <Segmented style={{ width: 120 }} value={d.type} onChange={(t) => set({ ...d, type: t })} options={[{ value: 'percent', label: '%' }, { value: 'fixed', label: currency }]} />
+        <Segmented
+          style={{ width: 120 }}
+          value={d.type}
+          onChange={(t) => set({ ...d, type: t })}
+          options={[
+            { value: 'percent', label: '%' },
+            { value: 'fixed', label: currency },
+          ]}
+        />
       </Row>
     </Field>
   );
@@ -237,7 +256,7 @@ export default function SplitBillScreen() {
                   onPress={() =>
                     confirm('Delete bill?', 'Balances with friends will be recalculated.', () => {
                       remove('splits', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />
@@ -255,7 +274,13 @@ export default function SplitBillScreen() {
           <Button title={currency} kind="secondary" icon="currency-usd" small onPress={() => setCurrencyOpen(true)} />
         </View>
         <View style={{ flex: 2 }}>
-          <Button title={groupId ? data.groups.find((g) => g.id === groupId)?.name ?? 'Group' : 'No group'} kind="secondary" icon="account-multiple" small onPress={() => setGroupOpen(true)} />
+          <Button
+            title={groupId ? (data.groups.find((g) => g.id === groupId)?.name ?? 'Group') : 'No group'}
+            kind="secondary"
+            icon="account-multiple"
+            small
+            onPress={() => setGroupOpen(true)}
+          />
         </View>
       </Row>
       <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} value={currency} onSelect={setCurrency} />
@@ -263,7 +288,10 @@ export default function SplitBillScreen() {
         visible={groupOpen}
         onClose={() => setGroupOpen(false)}
         title="Group"
-        options={[{ value: '__none', label: 'No group', icon: 'minus-circle-outline' }, ...data.groups.filter((g) => !g.deleted).map((g) => ({ value: g.id, label: g.name, icon: 'account-multiple', subtitle: g.memberIds.map(name).join(', ') }))]}
+        options={[
+          { value: '__none', label: 'No group', icon: 'minus-circle-outline' },
+          ...data.groups.filter((g) => !g.deleted).map((g) => ({ value: g.id, label: g.name, icon: 'account-multiple', subtitle: g.memberIds.map(name).join(', ') })),
+        ]}
         value={groupId ?? '__none'}
         onSelect={(v) => {
           if (v === '__none') return setGroupId(undefined);
@@ -279,7 +307,13 @@ export default function SplitBillScreen() {
       <SectionHeader title="Who's splitting?" />
       <Row wrap>
         {everyone.map((id) => (
-          <Chip key={id} label={id === ME ? `${name(ME)} (you)` : name(id)} icon={participants.includes(id) ? 'check' : 'account-outline'} active={participants.includes(id)} onPress={() => toggleParticipant(id)} />
+          <Chip
+            key={id}
+            label={id === ME ? `${name(ME)} (you)` : name(id)}
+            icon={participants.includes(id) ? 'check' : 'account-outline'}
+            active={participants.includes(id)}
+            onPress={() => toggleParticipant(id)}
+          />
         ))}
       </Row>
       <Row>
@@ -347,7 +381,13 @@ export default function SplitBillScreen() {
                       <Row key={p}>
                         <T style={{ flex: 1 }}>{name(p)}</T>
                         <View style={{ width: 110 }}>
-                          <Input value={it.weights[p] ?? ''} onChangeText={(v) => patchItem(it.id, { weights: { ...it.weights, [p]: v } })} keyboardType="decimal-pad" placeholder="%" suffix={<T muted>%</T>} />
+                          <Input
+                            value={it.weights[p] ?? ''}
+                            onChangeText={(v) => patchItem(it.id, { weights: { ...it.weights, [p]: v } })}
+                            keyboardType="decimal-pad"
+                            placeholder="%"
+                            suffix={<T muted>%</T>}
+                          />
                         </View>
                       </Row>
                     ))}
@@ -399,7 +439,13 @@ export default function SplitBillScreen() {
           <Toggle value={tipAfterTax} onChange={setTipAfterTax} label="Service & tip on amount after tax" hint="Off = calculated on food total only (most common)." />
           <AmountField label="Delivery / other fees" value={fee} onChange={setFee} currency={currency} />
           <Toggle value={feeEqual} onChange={setFeeEqual} label="Split fees equally" hint="Off = in proportion to what each person ordered." />
-          <AmountField label="Total on the receipt (optional)" value={billTotal} onChange={setBillTotal} currency={currency} hint="If it differs from the calculated total (rounding, unlisted charges), the difference is shared proportionally." />
+          <AmountField
+            label="Total on the receipt (optional)"
+            value={billTotal}
+            onChange={setBillTotal}
+            currency={currency}
+            hint="If it differs from the calculated total (rounding, unlisted charges), the difference is shared proportionally."
+          />
         </Card>
       ) : null}
 
@@ -416,7 +462,13 @@ export default function SplitBillScreen() {
             <Row key={p}>
               <T style={{ flex: 1 }}>{name(p)}</T>
               <View style={{ width: 150 }}>
-                <Input value={payAmounts[p] ?? ''} onChangeText={(v) => setPayAmounts((x) => ({ ...x, [p]: v }))} keyboardType="decimal-pad" placeholder="0" suffix={<T muted>{currency}</T>} />
+                <Input
+                  value={payAmounts[p] ?? ''}
+                  onChangeText={(v) => setPayAmounts((x) => ({ ...x, [p]: v }))}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  suffix={<T muted>{currency}</T>}
+                />
               </View>
             </Row>
           ))}

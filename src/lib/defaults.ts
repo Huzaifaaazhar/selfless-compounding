@@ -328,6 +328,12 @@ export function createInitialData(baseCurrency: CurrencyCode, datasetId: string,
     splits: [],
     settlements: [],
     planLines: [],
+    loans: [],
+    loanPayments: [],
+    investments: [],
+    investmentLogs: [],
+    committees: [],
+    committeePayments: [],
   };
 }
 

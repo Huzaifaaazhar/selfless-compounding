@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { clearKeyCache } from '@/lib/backup';
+import { syncStatusText } from '@/lib/autosync';
 import { driveSupported } from '@/services/drive';
 import { getPassphrase, setPassphrase } from '@/services/secrets';
+import { useDevice } from '@/state/device';
 import { useStore } from '@/state/store';
-import { Button, Card, Field, Icon, IconBubble, Input, Row, Screen, SectionHeader, T } from '@/ui/components';
+import { Button, Card, Field, Icon, IconBubble, Input, Row, Screen, SectionHeader, T, Toggle } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { space, useTheme } from '@/ui/theme';
 
@@ -23,6 +25,9 @@ export default function SyncScreen() {
   const connectDrive = useStore((s) => s.connectDrive);
   const disconnectDrive = useStore((s) => s.disconnectDrive);
   const syncNow = useStore((s) => s.syncNow);
+  const autoSync = useDevice((s) => s.prefs.autoSync);
+  const setDevice = useDevice((s) => s.set);
+  const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [hasPass, setHasPass] = useState<boolean | null>(null);
   const [pass1, setPass1] = useState('');
@@ -60,14 +65,18 @@ export default function SyncScreen() {
     });
 
   const disableEncryption = () =>
-    confirm('Turn off encryption?', 'Your Drive backup will be stored without a passphrase (still private to this app in your Drive).', () =>
-      run(async () => {
-        await setPassphrase(null);
-        clearKeyCache();
-        setHasPass(false);
-        if (sync.user) await syncNow({ forceUpload: true, passphrase: null });
-      }),
-    'Turn off');
+    confirm(
+      'Turn off encryption?',
+      'Your Drive backup will be stored without a passphrase (still private to this app in your Drive).',
+      () =>
+        run(async () => {
+          await setPassphrase(null);
+          clearKeyCache();
+          setHasPass(false);
+          if (sync.user) await syncNow({ forceUpload: true, passphrase: null });
+        }),
+      'Turn off',
+    );
 
   const unlockWith = () =>
     run(async () => {
@@ -131,6 +140,23 @@ export default function SyncScreen() {
         )}
       </Card>
 
+      {sync.user ? (
+        <Card style={{ gap: space.sm }}>
+          <Toggle
+            value={autoSync}
+            onChange={(v) => setDevice({ autoSync: v })}
+            label="Keep Drive up to date by itself"
+            hint="Syncs a few seconds after every change, when you open the app, every few minutes while it is open, and now and then in the background."
+          />
+          <T v="small" muted>
+            {syncStatusText({ connected: true, enabled: autoSync, status: sync.status, lastSyncAt: sync.lastSyncAt, now })}
+          </T>
+          <T v="small" faint>
+            This switch belongs to this phone only. “Sync now” always works.
+          </T>
+        </Card>
+      ) : null}
+
       {sync.status === 'needs-passphrase' ? (
         <Card style={{ borderColor: c.warn }}>
           <T v="h3">Enter your backup passphrase</T>
@@ -154,7 +180,8 @@ export default function SyncScreen() {
           <T v="h3">{hasPass ? 'Backups are encrypted' : 'Encrypt backups with a passphrase'}</T>
         </Row>
         <T v="small" muted>
-          Your backup is sealed on this phone (AES-256-GCM) before upload, so only someone with the passphrase can read it — not Google, and not the app’s developer. If you forget it, the backup cannot be recovered.
+          Your backup is sealed on this phone (AES-256-GCM) before upload, so only someone with the passphrase can read it — not Google, and not the app’s developer. If you forget
+          it, the backup cannot be recovered.
         </T>
         {hasPass ? (
           <Button title="Turn off encryption" kind="secondary" small onPress={disableEncryption} />
@@ -180,8 +207,16 @@ export default function SyncScreen() {
       <Card style={{ gap: space.md }}>
         {[
           ['cellphone', 'Your phone is the source of truth', 'Everything is saved on this device first, so the app works fully offline.'],
-          ['google-drive', 'A hidden, app-only folder in your Drive', 'The app asks only for permission to its own folder (drive.appdata). It cannot see any of your other Drive files, and nothing shows up in your Drive file list.'],
-          ['swap-horizontal', 'Switch or add phones', 'Sign in with the same Google account on another phone and your data comes back. Edits from both phones are merged entry-by-entry.'],
+          [
+            'google-drive',
+            'A hidden, app-only folder in your Drive',
+            'The app asks only for permission to its own folder (drive.appdata). It cannot see any of your other Drive files, and nothing shows up in your Drive file list.',
+          ],
+          [
+            'swap-horizontal',
+            'Switch or add phones',
+            'Sign in with the same Google account on another phone and your data comes back. Edits from both phones are merged entry-by-entry.',
+          ],
           ['server-off', 'No app server', 'Your phone talks directly to Google. The developer never receives your data.'],
         ].map(([icon, title, body]) => (
           <Row key={title} gap={space.md} style={{ alignItems: 'flex-start' }}>

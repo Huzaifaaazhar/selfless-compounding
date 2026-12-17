@@ -11,6 +11,7 @@ import { useStore } from '@/state/store';
 import { Button, Card, Empty, Field, IconButton, Input, ListRow, Row, Screen, SectionHeader, T } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { space, useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function PersonScreen() {
   const { c } = useTheme();
@@ -82,7 +83,7 @@ export default function PersonScreen() {
             onPress={() =>
               confirm('Remove friend?', bal ? 'You still have an open balance. Shared bills stay in your history.' : 'Shared bills stay in your history.', () => {
                 remove('people', person.id);
-                router.back();
+                goBack();
               })
             }
           />

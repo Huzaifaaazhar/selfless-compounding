@@ -16,9 +16,15 @@ import { isAppData, mergeData, normalizeData } from '@/lib/merge';
 import type { AllocationPlan, AppData, CollectionItem, CollectionName, ID, RatesSnapshot, Settings } from '@/lib/types';
 import * as drive from '@/services/drive';
 import { bundledRates, fetchRates, loadCachedRates, loadLocalRates, MAX_AGE_MS } from '@/services/rates';
+import { POLL_MS, shouldAutoSync } from '@/lib/autosync';
+import { DEFAULT_DEVICE } from '@/lib/devicePrefs';
 import { isOfflineError, retryDelayMs } from '@/lib/net';
 import { newerSnapshot } from '@/lib/rates';
+import { setPassphrase } from '@/services/secrets';
 import { readText, writeText } from '@/services/storage';
+import { cancelAllReminders } from '@/services/notifications';
+import { useDevice } from './device';
+import { useLock } from './lock';
 import { syncWithDrive } from '@/services/sync';
 
 const DATA_FILE = 'data.json';
@@ -59,6 +65,8 @@ interface Store {
   /** Change the salary split (buckets, rounding, base). Creates it if it doesn't exist yet. */
   setAllocation: (patch: Partial<Omit<AllocationPlan, 'updatedAt'>>) => void;
   replaceData: (data: AppData) => void;
+  /** Erase this phone's copy of everything (data, Drive sign-in, app lock). Used by "Forgot PIN"; a Drive backup is untouched. */
+  resetEverything: () => Promise<void>;
   /** Download fresh rates if the saved ones are old (or `force`). Never needed for the app to work. */
   refreshRates: (force?: boolean) => Promise<{ ok: boolean; offline: boolean }>;
   connectDrive: () => Promise<boolean>;
@@ -83,6 +91,8 @@ let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let syncing: Promise<void> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let offlineAttempts = 0;
+let lastAttemptAt: number | null = null;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 export const useStore = create<Store>((set, get) => {
   const persist = (data: AppData) => {
@@ -93,14 +103,36 @@ export const useStore = create<Store>((set, get) => {
     scheduleSync();
   };
 
-  const scheduleSync = () => {
-    if (!get().sync.user) return;
-    if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
+  /** Sync on our own, unless the person turned automatic sync off on this phone. A manual "Sync now" never goes through here. */
+  const autoSync = () => {
+    const { sync } = get();
+    const ok = shouldAutoSync({ connected: !!sync.user, enabled: useDevice.getState().prefs.autoSync, status: sync.status, lastAttemptAt, now: Date.now() });
+    if (ok)
       get()
         .syncNow()
         .catch(() => {});
+  };
+
+  const scheduleSync = () => {
+    if (!get().sync.user || !useDevice.getState().prefs.autoSync) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      // A change was just made, so the gap between automatic syncs does not apply.
+      if (get().sync.user && useDevice.getState().prefs.autoSync)
+        get()
+          .syncNow()
+          .catch(() => {});
     }, SYNC_DELAY_MS);
+  };
+
+  /** While the app is open, look for changes from another phone every few minutes. */
+  const startPolling = () => {
+    if (pollTimer) return;
+    pollTimer = setInterval(autoSync, POLL_MS);
+  };
+  const stopPolling = () => {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
   };
 
   const commit = (data: AppData) => {
@@ -185,6 +217,7 @@ export const useStore = create<Store>((set, get) => {
           .catch(() => {});
       }
 
+      if (AppState.currentState === 'active') startPolling();
       AppState.addEventListener('change', (state) => {
         if (state === 'active') {
           const d = runRecurring(get().data);
@@ -192,9 +225,14 @@ export const useStore = create<Store>((set, get) => {
           get()
             .refreshRates()
             .catch(() => {});
-          if (get().sync.user) get().syncNow().catch(() => {});
-        } else if (state === 'background' && get().sync.user) {
-          get().syncNow().catch(() => {});
+          autoSync();
+          startPolling();
+        } else if (state === 'background') {
+          stopPolling();
+          // Push whatever changed just before the app was put away.
+          autoSync();
+        } else {
+          stopPolling();
         }
       });
     },
@@ -231,6 +269,23 @@ export const useStore = create<Store>((set, get) => {
 
     replaceData(data) {
       commit(runRecurring(normalizeData(data)));
+    },
+
+    async resetEverything() {
+      if (syncTimer) clearTimeout(syncTimer);
+      if (retryTimer) clearTimeout(retryTimer);
+      // Sign out first so that the fresh, empty data can never be uploaded over the backup.
+      await drive.signOut(false).catch(() => {});
+      await setPassphrase(null).catch(() => {});
+      const fresh = ensureDefaultCategories(createInitialData(detectCurrency(), newId(), 0));
+      set({ data: fresh, sync: { user: null, status: 'off', lastSyncAt: null, error: null } });
+      await writeText(DATA_FILE, JSON.stringify(fresh)).catch(() => {});
+      await writeText(SYNC_META_FILE, '{}').catch(() => {});
+      await useLock.getState().clearPin();
+      // This phone's own settings go too: reminders, automatic sync and the lock switch.
+      useDevice.getState().set({ ...DEFAULT_DEVICE });
+      lastAttemptAt = null;
+      await cancelAllReminders();
     },
 
     async refreshRates(force = false) {
@@ -275,6 +330,7 @@ export const useStore = create<Store>((set, get) => {
 
     async disconnectDrive(revoke = false) {
       if (retryTimer) clearTimeout(retryTimer);
+      if (syncTimer) clearTimeout(syncTimer);
       await drive.signOut(revoke).catch(() => {});
       set({ sync: { user: null, status: 'off', lastSyncAt: null, error: null } });
     },
@@ -285,6 +341,7 @@ export const useStore = create<Store>((set, get) => {
       if (syncTimer) clearTimeout(syncTimer);
       if (retryTimer) clearTimeout(retryTimer);
       set((s) => ({ sync: { ...s.sync, status: 'syncing', error: null } }));
+      lastAttemptAt = Date.now();
       syncing = (async () => {
         try {
           const before = get().data;
@@ -310,9 +367,11 @@ export const useStore = create<Store>((set, get) => {
             // Not an error: the data is safe on the phone and goes to Drive once there is a connection.
             set((s) => ({ sync: { ...s.sync, status: 'offline', error: null } }));
             retryTimer = setTimeout(() => {
-              get()
-                .syncNow()
-                .catch(() => {});
+              // Stops quietly if sync was turned off or Drive was disconnected while waiting.
+              if (get().sync.user && useDevice.getState().prefs.autoSync)
+                get()
+                  .syncNow()
+                  .catch(() => {});
             }, retryDelayMs(offlineAttempts++));
             return;
           } else {

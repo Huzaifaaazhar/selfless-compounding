@@ -9,6 +9,7 @@
 import { addMonths, monthKey, nextOccurrence, parseISODate } from './dates';
 import { convert } from './money';
 import { computeSplitExpense } from './split';
+import { trackingMoves } from './tracking';
 import {
   ME,
   type Account,
@@ -152,6 +153,7 @@ export function accountBalances(data: AppData, rates: RatesSnapshot | null): Map
     if (st.fromId === ME) move(st.accountId, -st.amount, st.currency);
     else if (st.toId === ME) move(st.accountId, st.amount, st.currency);
   }
+  for (const m of trackingMoves(data)) move(m.accountId, m.amount, m.currency);
   return bal;
 }
 

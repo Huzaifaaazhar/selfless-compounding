@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { today } from '@/lib/dates';
 import { parseAmount } from '@/lib/money';
@@ -11,6 +11,7 @@ import { allSettled, netBalances } from '@/lib/balances';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function SettleScreen() {
   const { c } = useTheme();
@@ -55,7 +56,7 @@ export default function SettleScreen() {
     const now = useStore.getState().data;
     if (owedBefore && allSettled(netBalances(now.splits, now.settlements, scope))) celebrate('debts-cleared', 'All settled up. Nobody owes anybody.');
     else useStore.getState().say('Payment recorded.');
-    router.back();
+    goBack();
   };
 
   return (
@@ -70,7 +71,7 @@ export default function SettleScreen() {
                   onPress={() =>
                     confirm('Delete payment?', 'Balances will be recalculated.', () => {
                       remove('settlements', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />

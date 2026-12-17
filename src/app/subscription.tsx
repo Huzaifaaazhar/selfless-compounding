@@ -11,6 +11,7 @@ import { confirmed } from '@/ui/motion';
 import { confirm } from '@/ui/confirm';
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function SubscriptionScreen() {
   const { c } = useTheme();
@@ -64,7 +65,7 @@ export default function SubscriptionScreen() {
       note: note.trim() || undefined,
     });
     confirmed([`sub:${rid}`]);
-    router.back();
+    goBack();
   };
 
   return (
@@ -81,7 +82,7 @@ export default function SubscriptionScreen() {
                   onPress={() =>
                     confirm('Delete this subscription?', 'Charges already recorded stay in your history.', () => {
                       remove('recurring', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />
@@ -110,13 +111,23 @@ export default function SubscriptionScreen() {
       ) : null}
 
       <Field label="Name" error={error}>
-        <Input value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="e.g. Netflix, Gym, PTCL internet" />
+        <Input
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setError(null);
+          }}
+          placeholder="e.g. Netflix, Gym, PTCL internet"
+        />
       </Field>
       <AmountField
         big
         label="Amount charged"
         value={amount}
-        onChange={(t) => { setAmount(t); setError(null); }}
+        onChange={(t) => {
+          setAmount(t);
+          setError(null);
+        }}
         currency={currency}
         onCurrencyPress={() => setCurrencyOpen(true)}
         hint={inBase != null ? `≈ ${formatMoney(inBase, base)} at today's rate` : currency !== base ? 'Any currency — the charge is recorded in it.' : undefined}

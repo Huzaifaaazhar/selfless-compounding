@@ -49,6 +49,7 @@ export function T({
   bold,
   style,
   numberOfLines,
+  adjustsFontSizeToFit,
 }: {
   children?: ReactNode;
   v?: Variant;
@@ -59,6 +60,8 @@ export function T({
   bold?: boolean;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** Shrink the text to fit its line instead of being cut off; use it for big amounts. */
+  adjustsFontSizeToFit?: boolean;
 }) {
   const { c } = useTheme();
   const base: TextStyle = {
@@ -73,6 +76,8 @@ export function T({
   return (
     <Text
       numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={adjustsFontSizeToFit ? 0.6 : undefined}
       style={[
         base,
         { color: color ?? (faint ? c.textFaint : muted ? c.textMuted : c.text) },

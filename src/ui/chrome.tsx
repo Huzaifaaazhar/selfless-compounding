@@ -483,6 +483,8 @@ export interface DrawerItem {
   icon: string;
   label: string;
   href: string;
+  /** A small heading shown above this item; set it on the first item of each group (Hick's law: groups, not one long list). */
+  section?: string;
 }
 
 export function PushDrawer({ children, items, footer }: { children: ReactNode; items: DrawerItem[]; footer?: ReactNode }) {
@@ -548,6 +550,9 @@ export function PushDrawer({ children, items, footer }: { children: ReactNode; i
             const stage = drawerProgress.interpolate({ inputRange: [from, Math.min(1, from + 0.35)], outputRange: [0, 1], extrapolate: 'clamp' });
             return (
               <Animated.View key={it.href} style={{ opacity: stage, transform: [{ translateX: stage.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) }] }}>
+                {it.section ? (
+                  <Text style={{ color: soft, fontFamily: font.displayMedium, fontSize: 13, paddingHorizontal: space.md, paddingTop: i === 0 ? 0 : space.lg, paddingBottom: space.xs }}>{it.section}</Text>
+                ) : null}
                 <Press
                   accessibilityRole="button"
                   onPress={() => {

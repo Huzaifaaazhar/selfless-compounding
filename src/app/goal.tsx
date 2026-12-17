@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView } from 'react-native';
 import { ACCOUNT_COLORS } from '@/lib/defaults';
@@ -13,6 +13,7 @@ import { goalReached } from '@/lib/motion';
 import { confirm } from '@/ui/confirm';
 import { AmountField, CurrencyField } from '@/ui/pickers';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 const ICONS = [
   'flag-checkered',
@@ -87,7 +88,7 @@ export default function GoalScreen() {
     if (goalReached({ saved: existing?.saved ?? 0, target: existing?.target ?? t }, { saved: s, target: t }))
       celebrate('goal-reached', `${name.trim()} is fully funded. Well done.`);
     else useStore.getState().say('Goal saved.');
-    router.back();
+    goBack();
   };
 
   return (
@@ -103,7 +104,7 @@ export default function GoalScreen() {
                   onPress={() =>
                     confirm('Delete goal?', '', () => {
                       remove('goals', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />

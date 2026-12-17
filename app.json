@@ -23,7 +23,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "allowBackup": false,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": []
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -50,7 +51,20 @@
           "microphonePermission": false
         }
       ],
-      "expo-status-bar"
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow $(PRODUCT_NAME) to unlock with Face ID. Your face data never leaves the phone."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2236C4"
+        }
+      ],
+      "expo-status-bar",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true

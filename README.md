@@ -51,6 +51,20 @@ Drive, optionally end-to-end encrypted.
 - Budgeting styles: 50/30/20, zero-based, envelope, pay-yourself-first.
 - Monthly budgets per category (with a suggestion based on your last 3 months).
 
+**Money tracking** (drawer → Money)
+- **Net worth** — everything you have (accounts, investments, money lent, committee money paid in) minus everything you owe (credit cards, borrowed money, overdrawn accounts), converted to your main currency. Items in a currency with no rate are listed as left out rather than guessed.
+- **Credit cards** — give a card account a limit, a statement day and a payment due day. See what you owe, what is available, the percentage of the limit used (green under 30%, amber to 70%, red above) and when payment is due.
+- **Loans & debts** — money you lent or borrowed, with a due date and an optional account. Record each repayment and see what is left. Anything overdue is marked, and a "Due soon" card on Home lists it.
+- **Investments** — funds, shares, crypto, gold, property or savings certificates. Record what you put in and take out, and type in its worth now and then. The app shows the value, gain or loss, return % and a chart of the value over time. Values are typed in; nothing is looked up online.
+- **Committees (BC / kameti)** — monthly amount, members, your payout month and due day. Tap each month as you pay it, and record the day you receive the pot.
+- Lending, investing and committee payments move the account you pick, but are never income or spending.
+
+**Reminders, app lock and sync** (per phone)
+- **Reminders** (drawer → Reminders) — local notifications, made on the phone and working offline: subscriptions and bills, credit card payments (only while you owe), loans, committee instalments, an optional nightly "log your day" and a Sunday look-back. Choose how early and at what time. With the app lock on, notification text leaves amounts out.
+- **App lock** (drawer → App lock) — a 4 or 6 digit PIN (easy ones like 1111 or 1234 are refused) plus fingerprint or face. Auto-lock after leaving the app: right away, 30 seconds, 1 or 5 minutes. Wrong PINs wait: 5 tries, then 30 s, 1 min, 5 min, 15 min, 1 h. The PIN is stored only as a salted hash in the phone's keychain and never goes to Drive. "Forgot PIN?" erases this phone's copy after a warning; a Drive backup is untouched.
+- **Automatic Drive sync** — once Drive is connected, the app syncs a few seconds after each change, when you open or leave it, every 3 minutes while open, and now and then in the background (the phone decides when, at best about every 30 minutes, and only with internet). The switch lives in Backup & sync and belongs to this phone. Home offers to connect Drive once you have five entries.
+- These three settings are saved in `device.json` and the keychain, never in the data that goes to Drive.
+
 **Split bills**
 - Friends and groups (trips, flatmates, office lunch).
 - Split modes: **itemized** (each item shared by some people, equally or by custom %), equal, exact amounts, percentages, shares.

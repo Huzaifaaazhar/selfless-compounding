@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { confirm } from '@/ui/confirm';
@@ -17,6 +17,7 @@ import { categoryMap, ledgerEntries, live, rootCategory, summarizeMonth } from '
 import { AccountField, AmountField, CategoryField, CurrencySheet, DateField } from '@/ui/pickers';
 import { ScanReceiptButton, type ReviewedReceipt } from '@/ui/ReceiptScanner';
 import { space, useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 export default function TransactionScreen() {
   const { c } = useTheme();
@@ -152,7 +153,7 @@ export default function TransactionScreen() {
       }
     }
     after.say(line);
-    router.back();
+    goBack();
   };
 
   return (
@@ -169,7 +170,7 @@ export default function TransactionScreen() {
                   onPress={() =>
                     confirm('Delete entry?', 'This cannot be undone.', () => {
                       remove('transactions', existing.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />

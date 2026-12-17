@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { UNITS } from '@/lib/defaults';
@@ -8,13 +8,61 @@ import { newId, useStore } from '@/state/store';
 import { Button, Chip, Field, IconBubble, IconButton, Input, Row, Screen, Segmented, T } from '@/ui/components';
 import { confirm } from '@/ui/confirm';
 import { useTheme } from '@/ui/theme';
+import { goBack } from '@/ui/nav';
 
 const ICONS = [
-  'food-apple', 'food', 'silverware-fork-knife', 'coffee', 'cart', 'car', 'bus', 'train', 'airplane', 'motorbike', 'gas-station',
-  'dumbbell', 'run', 'wifi', 'cellphone', 'apps', 'netflix', 'spotify', 'youtube', 'flash', 'water', 'fire', 'home', 'sofa',
-  'medical-bag', 'pill', 'hospital-box', 'shopping', 'tshirt-crew', 'shoe-sneaker', 'laptop', 'gamepad-variant', 'movie-open',
-  'school', 'book-open-variant', 'gift', 'hand-heart', 'mosque', 'baby-face-outline', 'paw', 'face-man-shimmer', 'content-cut',
-  'credit-card-clock', 'bank', 'piggy-bank', 'chart-line', 'briefcase', 'store', 'cash-plus', 'cash-refund', 'tools', 'shape',
+  'food-apple',
+  'food',
+  'silverware-fork-knife',
+  'coffee',
+  'cart',
+  'car',
+  'bus',
+  'train',
+  'airplane',
+  'motorbike',
+  'gas-station',
+  'dumbbell',
+  'run',
+  'wifi',
+  'cellphone',
+  'apps',
+  'netflix',
+  'spotify',
+  'youtube',
+  'flash',
+  'water',
+  'fire',
+  'home',
+  'sofa',
+  'medical-bag',
+  'pill',
+  'hospital-box',
+  'shopping',
+  'tshirt-crew',
+  'shoe-sneaker',
+  'laptop',
+  'gamepad-variant',
+  'movie-open',
+  'school',
+  'book-open-variant',
+  'gift',
+  'hand-heart',
+  'mosque',
+  'baby-face-outline',
+  'paw',
+  'face-man-shimmer',
+  'content-cut',
+  'credit-card-clock',
+  'bank',
+  'piggy-bank',
+  'chart-line',
+  'briefcase',
+  'store',
+  'cash-plus',
+  'cash-refund',
+  'tools',
+  'shape',
 ];
 const COLORS = ['#E8833A', '#3A86E8', '#D64545', '#2BA89A', '#8E5BE8', '#E8C13A', '#8A6E4B', '#5B6C8A', '#E85A8B', '#C25BE8', '#2E9E5B', '#9A9A9A'];
 
@@ -55,7 +103,7 @@ export default function CategoryScreen() {
     if (!parentId && existing) {
       for (const ch of children(existing.id)) if (ch.color !== color || ch.group !== group || ch.kind !== kind) upsert('categories', { ...ch, color, group, kind });
     }
-    router.back();
+    goBack();
   };
 
   return (
@@ -72,7 +120,7 @@ export default function CategoryScreen() {
                     confirm('Delete category?', 'Past entries keep their amounts but will show as uncategorised.' + (!parentId ? ' Sub-categories are deleted too.' : ''), () => {
                       remove('categories', existing.id);
                       if (!parentId) for (const ch of children(existing.id)) remove('categories', ch.id);
-                      router.back();
+                      goBack();
                     })
                   }
                 />
@@ -92,11 +140,26 @@ export default function CategoryScreen() {
       {!parent ? (
         <>
           <Field label="Type">
-            <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
+            <Segmented
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: 'expense', label: 'Expense' },
+                { value: 'income', label: 'Income' },
+              ]}
+            />
           </Field>
           {kind === 'expense' ? (
             <Field label="50/30/20 bucket" hint="Used for the 50/30/20 breakdown on the Plan tab.">
-              <Segmented value={group} onChange={setGroup} options={[{ value: 'need', label: 'Need' }, { value: 'want', label: 'Want' }, { value: 'savings', label: 'Savings' }]} />
+              <Segmented
+                value={group}
+                onChange={setGroup}
+                options={[
+                  { value: 'need', label: 'Need' },
+                  { value: 'want', label: 'Want' },
+                  { value: 'savings', label: 'Savings' },
+                ]}
+              />
             </Field>
           ) : null}
           <Field label="Colour">

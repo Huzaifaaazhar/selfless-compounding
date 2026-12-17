@@ -3,16 +3,20 @@ import { useMemo, useState } from 'react';
 import { Animated, RefreshControl, ScrollView, View } from 'react-native';
 import { addMonths, currentMonth, friendlyDate, monthLabel } from '@/lib/dates';
 import { personalTips, tipOfTheDay, topCategories } from '@/lib/insights';
+import { shouldNudgeBackup } from '@/lib/autosync';
 import { pickStandout } from '@/lib/motion';
+import { dueSoon, dueWords } from '@/lib/tracking';
 import { daysUntil, dueText, presetIcon, upcomingCharges } from '@/lib/subscriptions';
 import { categoryMap, dailySpend, live, monthlyTrend, summarizeMonth, totalInBase } from '@/lib/ledger';
 import { convert, formatMoney } from '@/lib/money';
 import { useAccounts, useData, useFriendBalances, useLedger, useRates } from '@/state/derived';
+import { driveSupported } from '@/services/drive';
+import { useDevice } from '@/state/device';
 import { useStore } from '@/state/store';
 import { Donut, Legend, PaceLine, PairedBars } from '@/ui/charts';
 import { Banknote, NoteAmount, NoteLabel } from '@/ui/Banknote';
 import { HeaderBar, LargeTitle, MenuButton, TabPage, useHeaderInset, useScrollHeader, useTabSpace } from '@/ui/chrome';
-import { Card, Empty, ExpandGroup, Icon, IconBubble, IconButton, ListRow, Money, ProgressBar, Row, SectionHeader, T } from '@/ui/components';
+import { Button, Card, Empty, ExpandGroup, Icon, IconBubble, IconButton, ListRow, Money, ProgressBar, Row, SectionHeader, T } from '@/ui/components';
 import { EntryRow } from '@/ui/EntryRow';
 import { ExpandingFab } from '@/ui/ExpandingFab';
 import { Pulse, Stagger, Standout, confirmed } from '@/ui/motion';
@@ -65,6 +69,10 @@ export default function Home() {
   const upcoming = useMemo(() => upcomingCharges(data, 10), [data]);
   // Von Restorff: of everything coming up, only a charge due within three days gets the standout treatment.
   const soonest = useMemo(() => pickStandout(upcoming.slice(0, 4).map((r) => (daysUntil(r.nextDate) <= 3 ? 1 - Math.max(0, daysUntil(r.nextDate)) / 4 : 0))), [upcoming]);
+  const due = useMemo(() => dueSoon(data, balances, 7), [data, balances]);
+  const nudgeDismissed = useDevice((s) => s.prefs.syncNudgeDismissed);
+  const setDevice = useDevice((s) => s.set);
+  const nudge = shouldNudgeBackup({ connected: !!sync.user, dismissed: nudgeDismissed, driveAvailable: driveSupported, entryCount: entries.length });
   const daily = isCurrent ? view.daily.slice(0, new Date().getDate()) : view.daily;
   const general = tipOfTheDay();
   const empty = entries.length === 0;
@@ -182,6 +190,49 @@ export default function Home() {
                 onAction={() => router.push('/transaction')}
               />
             </Card>
+          ) : null}
+
+          {/* Peak-end: a gentle offer to back up once there is something worth keeping. */}
+          {nudge ? (
+            <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
+              <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+                <IconBubble icon="google-drive" color={c.primary} size={34} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <T v="h3">Keep your data safe</T>
+                  <T v="small" muted>
+                    Connect your own Google Drive and your records follow you to a new phone. Only you can read them.
+                  </T>
+                </View>
+              </Row>
+              <Row>
+                <Button title="Connect" small icon="cloud-upload-outline" onPress={() => router.push('/sync')} />
+                <Button title="Not now" kind="ghost" small onPress={() => setDevice({ syncNudgeDismissed: true })} />
+              </Row>
+            </Card>
+          ) : null}
+
+          {/* Cards, loans and committees that need paying soon */}
+          {due.length ? (
+            <>
+              <SectionHeader title="Due soon" />
+              <Card style={{ paddingVertical: space.sm }}>
+                {due.slice(0, 4).map((d) => (
+                  <ListRow
+                    key={d.id}
+                    icon={d.icon}
+                    iconColor={d.daysAway < 0 ? c.danger : c.textMuted}
+                    title={d.title}
+                    subtitle={dueWords(d.daysAway)}
+                    right={
+                      <T v="money" color={d.daysAway < 0 ? c.danger : undefined}>
+                        {d.detail}
+                      </T>
+                    }
+                    onPress={() => router.push(d.href as never)}
+                  />
+                ))}
+              </Card>
+            </>
           ) : null}
 
           {/* Coming up: subscriptions and bills charged in the next 10 days */}
